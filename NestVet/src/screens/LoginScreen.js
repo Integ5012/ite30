@@ -10,7 +10,7 @@ export default function LoginScreen() {
   const navigation = useNavigation();
 
   const handleLogin = () => {
-    navigation.navigate("Main");
+    navigation.navigate("Home");
   };
   return (
     <View style={styles.container}>
