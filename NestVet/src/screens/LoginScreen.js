@@ -2,11 +2,16 @@ import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, userNavigation } from '@react-navigation/native';
 
 export default function LoginScreen() {
   const [focusedInput, setFocusedInput] = useState(null);
   const [activeTab, setActiveTab] = useState("login");
+  const navigation = useNavigation();
 
+  const handleLogin = () => {
+    navigation.navigate("Main");
+  };
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.outerBox} edges={[]}>
@@ -50,7 +55,7 @@ export default function LoginScreen() {
             color: "#DDB476", 
             fontFamily: "LeagueSpartan-Regular"
             }}>Forgot Password?</Text>
-          <TouchableOpacity style={styles.button}>
+          <TouchableOpacity style={styles.button} onPress={handleLogin}>
             <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold",}}>Log in</Text>
           </TouchableOpacity>
 
