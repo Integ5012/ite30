@@ -4,9 +4,6 @@ import { useNavigation } from '@react-navigation/native';
 
 export default function Signup() {
   const navigation = useNavigation();
-  const handleSignup = () => {
-    navigation.navigate("Home");
-  }
   return(
     <SafeAreaView style={styles.container}>
       <TouchableOpacity>
@@ -32,7 +29,7 @@ export default function Signup() {
       <Text style={styles.label}>Confirm password</Text>
       <TextInput style={styles.input} placeholder="Confirm your password" secureTextEntry></TextInput>
 
-      <TouchableOpacity style={styles.button} onPress={handleSignup}>
+      <TouchableOpacity style={styles.button} onPress={() => navigation.replace("MainTabs")}>
         <Text style={{color: "#FFF", fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center"}}>Create Account</Text>
       </TouchableOpacity>
     </SafeAreaView>

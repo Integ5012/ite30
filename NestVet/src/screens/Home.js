@@ -2,9 +2,13 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, TouchableOpacity, Image, ScrollView, ImageBackground } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome, Entypo } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 
 export default function Home() {
-    
+  const navigation = useNavigation();
+  const handleDetails = () => {
+    navigation.navigate("VetDetails");
+  };
   return(
     <View>
       <View style={styles.topBarWrapper}>
@@ -48,7 +52,7 @@ export default function Home() {
               color: "#777777ff",
               fontSize: 18,
               fontFamily: "LeagueSpartan-Regular"
-            }}>How is Max doing today?</Text>
+            }}>How is Ronald doing today?</Text>
           </View>
 
           <TouchableOpacity style={styles.appointmentBtn}>
@@ -104,36 +108,42 @@ export default function Home() {
           <ScrollView style={styles.vetCards} horizontal
           showsHorizontalScrollIndicator={false}
           >
-            <View style={styles.vetCardWrapper}>
-              <ImageBackground style={styles.vetCard}  
-                source={require("../../assets/clinic1.jpg")}
-                >
-                <View style={styles.vetDetails}>
-                  <Text style={styles.vetName}>Fusion Veterinary Orthopedius</Text>
-                  <Text style={styles.vetLocation}>Eagle Crest Phase 1, Bakakeng Norte</Text>
-                  <View style={{flexDirection: "row", gap: 5}}>
-                    {/* IMPLEMENT THIS AT A LATER VERSION
-                    <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
-                    <Text style={styles.vetDistance}>3 minutes away</Text>*/}
+            <TouchableOpacity onPress={handleDetails}>
+              <View style={styles.vetCardWrapper}>
+                <ImageBackground style={styles.vetCard}  
+                  source={require("../../assets/clinic1.jpg")}
+                  >
+                  <View style={styles.vetDetails}>
+                    <Text style={styles.vetName}>Fusion Veterinary Orthopedius</Text>
+                    <Text style={styles.vetLocation}>Eagle Crest Phase 1, Bakakeng Norte</Text>
+                    <View style={{flexDirection: "row", gap: 5}}>
+                      {/* IMPLEMENT THIS AT A LATER VERSION
+                      <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
+                      <Text style={styles.vetDistance}>3 minutes away</Text>*/}
+                    </View>
                   </View>
-                </View>
-              </ImageBackground>
-            </View>
+                </ImageBackground>
+              </View>
+            </TouchableOpacity>
             
-            <View style={styles.vetCardWrapper}>
-              <ImageBackground style={styles.vetCard}
-              source={require("../../assets/clinic2.jpg")}>
-                <View style={styles.vetDetails}>
-                  <Text style={styles.vetName}>BondVet</Text>
-                  <Text style={styles.vetLocation}>Marcos Highway, Bakakeng Central</Text>
-                  <View style={{flexDirection: "row", gap: 5}}>
-                    {/* IMPLEMENT THIS AT A LATER VERSION
-                    <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
-                    <Text style={styles.vetDistance}>8 minutes away</Text>*/}
+            <TouchableOpacity onPress={handleDetails}>
+              <View style={styles.vetCardWrapper}>
+                <ImageBackground style={styles.vetCard}
+                source={require("../../assets/clinic2.jpg")}>
+                  <View style={styles.vetDetails}>
+                    <Text style={styles.vetName}>BondVet</Text>
+                    <Text style={styles.vetLocation}>Marcos Highway, Bakakeng Central</Text>
+                    <View style={{flexDirection: "row", gap: 5}}>
+                      {/* IMPLEMENT THIS AT A LATER VERSION
+                      <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
+                      <Text style={styles.vetDistance}>8 minutes away</Text>*/}
+                    </View>
                   </View>
-                </View>
-              </ImageBackground>
-            </View>
+                </ImageBackground>
+              </View>
+            </TouchableOpacity>
+            
+            
           </ScrollView>
 
           <Text style={{
@@ -142,37 +152,42 @@ export default function Home() {
           }}>Recommended Vets</Text>
 
           <View style={styles.recVets}>
-            <View style={styles.vetCardWrapperFull}>
-              <ImageBackground style={styles.vetCardFull}  
-                source={require("../../assets/clinic1.jpg")}
-                >
-                <View style={styles.vetDetails}>
-                  <Text style={styles.vetName}>Fusion Veterinary Orthopedius</Text>
-                  <Text style={styles.vetLocation}>Eagle Crest Phase 1, Bakakeng Norte</Text>
-                  <View style={{flexDirection: "row", gap: 5}}>
-                    {/* IMPLEMENT THIS AT A LATER VERSION
-                    <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
-                    <Text style={styles.vetDistance}>3 minutes away</Text>*/}
-                  </View>
-                </View>
-              </ImageBackground>
-            </View>
 
-            <View style={styles.vetCardWrapperFull}>
-              <ImageBackground style={styles.vetCardFull}
-              source={require("../../assets/clinic2.jpg")}>
-                <View style={styles.vetDetails}>
-                  <Text style={styles.vetName}>BondVet</Text>
-                  <Text style={styles.vetLocation}>Marcos Highway, Bakakeng Central</Text>
-                  <View style={{flexDirection: "row", gap: 5}}>
-
-                    {/*IMPLEMENT THIS AT A LATER VERSION
-                    <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
-                    <Text style={styles.vetDistance}>8 minutes away</Text>*/}
+            <TouchableOpacity onPress={handleDetails}>
+              <View style={styles.vetCardWrapperFull}>
+                <ImageBackground style={styles.vetCardFull}  
+                  source={require("../../assets/clinic1.jpg")}
+                  >
+                  <View style={styles.vetDetails}>
+                    <Text style={styles.vetName}>Fusion Veterinary Orthopedius</Text>
+                    <Text style={styles.vetLocation}>Eagle Crest Phase 1, Bakakeng Norte</Text>
+                    <View style={{flexDirection: "row", gap: 5}}>
+                      {/* IMPLEMENT THIS AT A LATER VERSION
+                      <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
+                      <Text style={styles.vetDistance}>3 minutes away</Text>*/}
+                    </View>
                   </View>
-                </View>
-              </ImageBackground>
-            </View>
+                </ImageBackground>
+              </View>
+            </TouchableOpacity>
+            
+            <TouchableOpacity onPress={handleDetails}>
+              <View style={styles.vetCardWrapperFull}>
+                <ImageBackground style={styles.vetCardFull}
+                source={require("../../assets/clinic2.jpg")}>
+                  <View style={styles.vetDetails}>
+                    <Text style={styles.vetName}>BondVet</Text>
+                    <Text style={styles.vetLocation}>Marcos Highway, Bakakeng Central</Text>
+                    <View style={{flexDirection: "row", gap: 5}}>
+
+                      {/*IMPLEMENT THIS AT A LATER VERSION
+                      <FontAwesome name="motorcycle" size={15} color="#777777ff"/>
+                      <Text style={styles.vetDistance}>8 minutes away</Text>*/}
+                    </View>
+                  </View>
+                </ImageBackground>
+              </View>
+            </TouchableOpacity>
           </View>
         </SafeAreaView>
       </ScrollView>

@@ -9,9 +9,6 @@ export default function LoginScreen() {
   const [activeTab, setActiveTab] = useState("login");
   const navigation = useNavigation();
 
-  const handleLogin = () => {
-    navigation.navigate("Home");
-  };
   const handleSignup = () => {
     navigation.navigate("Signup");
   };
@@ -209,7 +206,6 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     justifyContent: "center",
-    
   },
 
   divider: {

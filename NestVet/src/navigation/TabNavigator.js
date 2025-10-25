@@ -3,9 +3,21 @@ import { FontAwesome, Ionicons } from '@expo/vector-icons';
 
 import Home from "../screens/Home";
 import Profile from "../screens/Profile";
+import VetDetails from '../screens/VetDetails';
+import BookingScreen from '../screens/BookingScreen';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 const Tab = createBottomTabNavigator();
-
+const HomeStack = createNativeStackNavigator();
+function HomeStackScreen(){
+  return(
+    <HomeStack.Navigator screenOptions={{headerShown: false}}>
+      <HomeStack.Screen name="Home" component={Home} options={{unmountOnBlur: false}}/>
+      <HomeStack.Screen name="VetDetails" component={VetDetails} options={{unmountOnBlur: false}}/>
+      <HomeStack.Screen name="BookingScreen" component={BookingScreen} options={{unmountOnBlur: false}}/>
+    </HomeStack.Navigator>
+  );
+}
 export default function TabNavigator(){
   return(
     <Tab.Navigator 
@@ -41,9 +53,8 @@ export default function TabNavigator(){
           return <Ionicons name={iconName} size={28} color={focused ? "#DDB476" : "#888"}/>;
         },
       })}>
-      <Tab.Screen name="Home" component={Home}/>
-      <Tab.Screen name="Profile" component={Profile}/>
-
+      <Tab.Screen name="Home" component={HomeStackScreen} options={{unmountOnBlur: false}}/>
+      <Tab.Screen name="Profile" component={Profile} options={{unmountOnBlur: false}}/>
     </Tab.Navigator>
   );
 }
