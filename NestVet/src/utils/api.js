@@ -1,4 +1,11 @@
-const API_URL = 'http://192.168.100.108:3000/api';
+import Constants from 'expo-constants';
+const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
+
+const host = hostURI.replace('exp://', '').split(':')[0];
+
+const API_URL = `http://${host}:3000/api`;
+
+console.log('Connecting to API at:', API_URL);
 
 export const login = async (email, password) => {
   try {
@@ -8,7 +15,7 @@ export const login = async (email, password) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ email, password }),
-    });
+    }); 
 
     const data = await response.json();
     return data;
@@ -137,6 +144,36 @@ export const getVetClinics = async () => {
     return data;
   } catch (error) {
     console.error('Get vet clinics API error:', error);
+    throw error;
+  }
+};
+
+export const getAllServices = async () => {
+  try {
+    const response = await fetch(`${API_URL}/services`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    return await response.json();
+  } catch (error) {
+    console.error('Get all services API error:', error);
+    throw error;
+  }
+};
+
+export const getClinicServices = async (clinicId) => {
+  try {
+    const response = await fetch(`${API_URL}/clinic/${clinicId}/services`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    return await response.json();
+  } catch (error) {
+    console.error('Get clinic services API error:', error);
     throw error;
   }
 };
