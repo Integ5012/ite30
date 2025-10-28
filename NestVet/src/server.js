@@ -433,6 +433,42 @@ app.put('/api/user/:id', async (req, res) => {
   }
 });
 
+app.get('/api/services', async (req, res) => {
+  try {
+    const [services] = await db.promise().query('SELECT * FROM service ORDER BY serviceName');
+    res.json({
+      success: true,
+      services: services
+    });
+  } catch (error) {
+    console.error('Get services error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Get all services for a SPECIFIC clinic
+app.get('/api/clinic/:id/services', async (req, res) => {
+  const clinicId = req.params.id;
+  try {
+    const [services] = await db.promise().query(
+      `SELECT s.serviceid, s.serviceName, s.description 
+       FROM service s
+       JOIN clinic_service cs ON s.serviceid = cs.serviceid
+       WHERE cs.clinicid = ?`,
+      [clinicId]
+    );
+
+    res.json({
+      success: true,
+      services: services
+    });
+
+  } catch (error) {
+    console.error('Get clinic services error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
 // Start server
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
