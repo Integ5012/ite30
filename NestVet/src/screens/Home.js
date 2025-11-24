@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, TouchableOpacity, Image, ScrollView, ImageBackground, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FontAwesome, Entypo } from '@expo/vector-icons';
+import { FontAwesome, Entypo, Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import React, { useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,21 +14,18 @@ export default function Home() {
   const [clinics, setClinics] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // useFocusEffect runs every time you return to this screen
   useFocusEffect(
     useCallback(() => {
       const loadData = async () => {
         setLoading(true);
         try {
-          // 1. Get User Data
           const userDataString = await AsyncStorage.getItem('userData');
           if (!userDataString) {
-            navigation.replace('Login'); // Not logged in
+            navigation.replace('Login');
             return;
           }
           const userData = JSON.parse(userDataString);
 
-          // 2. Fetch all data in parallel
           const [profile, appointments, clinics] = await Promise.all([
             getUserProfile(userData.userid),
             getAppointments(userData.userid),
@@ -56,7 +53,6 @@ export default function Home() {
     }, [])
   );
 
-  // Helper to format date
   const formatBookingDate = (dateTimeString) => {
     if (!dateTimeString) return "No date";
     const date = new Date(dateTimeString);
@@ -70,21 +66,17 @@ export default function Home() {
     });
   }
   
-  // Navigation handlers
   const handleDetails = (clinic) => {
-    // Pass the entire clinic object to the details screen
     navigation.navigate("VetDetails", { clinic: clinic });
   };
 
   const handleBooking = () => {
-  // ...
-  if(clinics.length > 0) {
-    // FIX (sends the entire first clinic object)
-    navigation.navigate("BookingScreen", { clinic: clinics[0] });
-  } else {
-    Alert.alert("No clinics available", "Please check back later.");
-  }
-};
+    if(clinics.length > 0) {
+      navigation.navigate("BookingScreen", { clinic: clinics[0] });
+    } else {
+      Alert.alert("No clinics available", "Please check back later.");
+    }
+  };
 
   if (loading) {
     return (
@@ -94,7 +86,6 @@ export default function Home() {
     );
   }
 
-  // Get the next upcoming booking (if one exists)
   const upcomingBooking = appointments.length > 0 ? appointments[0] : null;
 
   return(
@@ -111,6 +102,14 @@ export default function Home() {
           </TouchableOpacity>
         </SafeAreaView>
       </View>
+      
+      {/* FLOATING AI CHAT BUTTON */}
+      <TouchableOpacity 
+        style={styles.aiChatButton}
+        onPress={() => navigation.navigate("AIChat")}
+      >
+        <Ionicons name="chatbubble-ellipses" size={28} color="#FFF" />
+      </TouchableOpacity>
       
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         <SafeAreaView style={styles.mainContainer}>
@@ -152,7 +151,6 @@ export default function Home() {
             </View>
           )}
 
-
           <Text style={styles.sectionTitle}>Near You</Text>
           <ScrollView style={styles.vetCards} horizontal showsHorizontalScrollIndicator={false}>
             {clinics.map(clinic => (
@@ -191,7 +189,6 @@ export default function Home() {
   );
 }
 
-// --- STYLES ---
 const styles = StyleSheet.create({
   topBarWrapper: { paddingHorizontal: 30, paddingTop: 10, position: "absolute", top: 0, left: 0, right: 0, zIndex: 0, backgroundColor: "#FFF", height: 140 },
   topBar: { backgroundColor: "#dededeff", borderRadius: 15, flexDirection: "row", alignItems: "center", padding: 20 },
@@ -220,4 +217,22 @@ const styles = StyleSheet.create({
   recVets: { width: "100%", gap: 20 },
   vetCardWrapperFull: { width: "100%", borderRadius: 30, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 5.84, elevation: 5 },
   vetCardFull: { width: "100%", height: 250, borderRadius: 30, overflow: "hidden", justifyContent: "flex-end" },
+  // NEW STYLES FOR AI CHAT BUTTON
+  aiChatButton: {
+    position: 'absolute',
+    right: 20,
+    bottom: 110, // Above the tab bar
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#DDB476',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
+    zIndex: 100
+  }
 });
