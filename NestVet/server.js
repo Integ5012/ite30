@@ -113,7 +113,7 @@ app.post('/api/register', async (req, res) => {
 
   try {
     const [existingEmail] = await db.promise().query(
-      'SELECT * FROM credentials WHERE email = ?',
+      'SELECT * FROM user WHERE email = ?',
       [email]
     );
 
@@ -207,7 +207,7 @@ app.post('/api/login', async (req, res) => {
       });
     }
 
-    const cred = credentials[0];
+    const cred = users[0];
 
     // Compare password
     const isPasswordValid = await bcrypt.compare(password, cred.password);
@@ -220,7 +220,7 @@ app.post('/api/login', async (req, res) => {
     }
 
     const token = jwt.sign(
-      { userId: user.userid, email: email, role: user.role },
+      { userId: cred.userid, email: email, role: cred.role },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -230,12 +230,12 @@ app.post('/api/login', async (req, res) => {
       message: 'Login successful',
       token: token,
       user: {
-        userid: user.userid,
-        firstName: user.fname,
-        lastName: user.lname,
-        email: user.email,
-        phoneNum: user.phoneNum,
-        role: user.role
+        userid: cred.userid,
+        firstName: cred.fname,
+        lastName: cred.lname,
+        email: cred.email,
+        phoneNum: cred.phoneNum,
+        role: cred.role
       }
     });
 
@@ -255,7 +255,7 @@ app.get('/api/user/:id', async (req, res) => {
 
   try {
     const [users] = await db.promise().query(
-      'SELECT u.*, c.email FROM user u LEFT JOIN credentials c ON u.userid = c.userid WHERE u.userid = ?',
+      'SELECT userid, fname, lname, email, phoneNum, imagePath, role FROM user WHERE userid = ?',
       [userId]
     );
 
@@ -296,6 +296,36 @@ app.get('/api/user/:id', async (req, res) => {
   }
 });
 
+app.get('/api/clinic-services/:id', async (req, res) => {
+  const clinicid = req.params.id;
+
+  if (!clinicid) {
+    return res.status(400).json({
+      success: false,
+      message: 'clinicid is required'
+    });
+  }
+
+  try {
+    const [services] = await db.promise().query(
+      'SELECT serviceid, serviceName, serviceDesc FROM service WHERE clinicid = ?',
+      [clinicid]
+    );
+
+    res.json({
+      success: true,
+      services: services
+    });
+
+  } catch (error) {
+    console.error('Get clinic services error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error fetching services'
+    });
+  }
+});
+
 app.get('/api/vetclinics', async (req, res) => {
   try {
     const [clinics] = await db.promise().query('SELECT * FROM vetclinic');
@@ -331,7 +361,7 @@ app.get('/api/appointments/:userid', async (req, res) => {
 app.post('/api/appointments', async (req, res) => {
   const { userid, clinicid, petid, aptmtDateAndTime, serviceid } = req.body;
 
-  if (!userid || !clinicid || !petid || !aptmtDateAndTime || !service) {
+  if (!userid || !clinicid || !petid || !aptmtDateAndTime || !serviceid) {
     return res.status(400).json({ 
       success: false, 
       message: 'All fields are required' 
@@ -339,20 +369,6 @@ app.post('/api/appointments', async (req, res) => {
   }
 
   try {
-    // Find the serviceid based on service name and clinicid
-    const [services] = await db.promise().query(
-      'SELECT serviceid FROM service WHERE serviceName = ? AND clinicid = ?',
-      [service, clinicid]
-    );
-
-    if (services.length === 0) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Service not found for this clinic' 
-      });
-    }
-
-    const serviceid = services[0].serviceid;
 
     const [result] = await db.promise().query('SELECT MAX(aptmtid) as maxId FROM appointment');
     const aptmtid = (result[0].maxId || 0) + 1;
