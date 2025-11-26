@@ -1,11 +1,24 @@
 import Constants from 'expo-constants';
-const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
 
-const host = hostURI.replace('exp://', '').split(':')[0];
+// Get the debugger host
+const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest?.debuggerHost;
+
+// Extract the IP address
+let host = 'localhost'; // Fallback
+
+if (debuggerHost) {
+  // Split by ':' and take the first part (the IP address)
+  host = debuggerHost.split(':')[0];
+}
 
 const API_URL = `http://${host}:3000/api`;
 
 console.log('Connecting to API at:', API_URL);
+
+// Export the API_URL for use in other files
+export { API_URL };
+
+// ==================== API FUNCTIONS ====================
 
 export const login = async (email, password) => {
   try {
@@ -15,7 +28,7 @@ export const login = async (email, password) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ email, password }),
-    }); 
+    });
 
     const data = await response.json();
     return data;
