@@ -50,7 +50,7 @@ export default function AdminTabNavigator() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: 90,
+          height: 120,
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',

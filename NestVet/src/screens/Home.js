@@ -90,18 +90,6 @@ export default function Home() {
 
   return(
     <View style={{flex: 1}}>
-      <View style={styles.topBarWrapper}>
-        <SafeAreaView>
-          <TouchableOpacity>
-            <View style={styles.topBar}>
-              <Entypo name="location-pin" size={20} color="#852221" />
-              <Text style={styles.topBarText} numberOfLines={1}>
-                Lot 29 Block 8 Eagle Crest Phase 1..
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </SafeAreaView>
-      </View>
       
       {/* FLOATING AI CHAT BUTTON */}
       <TouchableOpacity 
@@ -190,38 +178,145 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  topBarWrapper: { paddingHorizontal: 30, paddingTop: 10, position: "absolute", top: 0, left: 0, right: 0, zIndex: 0, backgroundColor: "#FFF", height: 140 },
-  topBar: { backgroundColor: "#dededeff", borderRadius: 15, flexDirection: "row", alignItems: "center", padding: 20 },
-  topBarText: { fontSize: 20, fontFamily: "LeagueSpartan-Regular", color: "#852221", width: "100%", marginLeft: 5 },
-  scrollView: { backgroundColor: "#eaeaeaff", marginTop: 140, borderTopLeftRadius: 40, borderTopRightRadius: 40, zIndex: 10 },
-  mainContainer: { paddingHorizontal: 30, gap: 20 },
+  scrollView: { 
+    backgroundColor: "#eaeaeaff", 
+    marginTop: 40, 
+    borderTopLeftRadius: 40, 
+    borderTopRightRadius: 40, 
+    zIndex: 10 
+  },
+  mainContainer: { 
+    paddingHorizontal: 30, 
+    gap: 20 
+  },
   headerTitle: { fontSize: 32, fontFamily: "LeagueSpartan-SemiBold" },
-  subHeader: { color: "#777777ff", fontSize: 18, fontFamily: "LeagueSpartan-Regular" },
-  appointmentBtn: { backgroundColor: "#DDB476", alignItems: "center", justifyContent: "center", borderRadius: 30, paddingVertical: 20 },
-  appointmentBtnText: { fontFamily: "LeagueSpartan-SemiBold", fontSize: 20, color: "#FFF" },
-  sectionTitle: { fontSize: 32, fontFamily: "LeagueSpartan-SemiBold" },
-  upcomingBookings: { backgroundColor: "#FFF", padding: 20, borderRadius: 30, gap: 30, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.10, shadowRadius: 5.84, elevation: 5 },
-  upcomingBookingsUpper: { justifyContent: "flex-start", flexDirection: "row", gap: 10, alignItems: "center" },
-  bookingTitle: { fontSize: 25, fontFamily: "LeagueSpartan-SemiBold" },
-  bookingSubTitle: { color: "#777777ff", fontFamily: "LeagueSpartan-Regular", fontSize: 18 },
-  upcomingBookingsLower: { justifyContent: "space-between", alignItems: "center", flexDirection: "row" },
-  bookingDateText: { fontFamily: "LeagueSpartan-Regular", fontSize: 17, color: "#777777ff", flex: 1, marginLeft: 10 },
-  detailsBtn: { backgroundColor: "#DDB476", alignItems: "center", justifyContent: "center", borderRadius: 30, paddingVertical: 10, width: 100 },
-  detailsBtnText: { fontFamily: "LeagueSpartan-SemiBold", color: "#FFF" },
-  vetCards: { flexDirection: "row", overflow: "visible" },
-  vetCardWrapper: { borderRadius: 30, marginRight: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 5.84, elevation: 5 },
-  vetCard: { width: 300, height: 250, borderRadius: 30, overflow: "hidden", justifyContent: "flex-end" },
-  vetDetails: { backgroundColor: "#FFF", minHeight: "30%", width: "100%", padding: 20, gap: 5 },
-  vetName: { fontFamily: "LeagueSpartan-SemiBold", fontSize: 18 },
-  vetLocation: { fontFamily: "LeagueSpartan-Regular", fontSize: 15, color: "#EE6F6F" },
+  subHeader: { 
+    color: "#777777ff", 
+    fontSize: 18, 
+    fontFamily: "LeagueSpartan-Regular" 
+  },
+  appointmentBtn: { 
+    backgroundColor: "#DDB476", 
+    alignItems: "center", 
+    justifyContent: "center", 
+    borderRadius: 30, 
+    paddingVertical: 20 
+  },
+  appointmentBtnText: { 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    fontSize: 20, 
+    color: "#FFF" 
+  },
+  sectionTitle: { 
+    fontSize: 32, 
+    fontFamily: "LeagueSpartan-SemiBold" 
+  },
+  upcomingBookings: { 
+    backgroundColor: "#FFF", 
+    padding: 20, 
+    borderRadius: 30, 
+    gap: 30, 
+    shadowColor: '#000', 
+    shadowOffset: { width: 0, height: 4 }, 
+    shadowOpacity: 0.10, 
+    shadowRadius: 5.84, 
+    elevation: 5 
+  },
+  upcomingBookingsUpper: { 
+    justifyContent: "flex-start", 
+    flexDirection: "row", 
+    gap: 10, 
+    alignItems: "center" 
+  },
+  bookingTitle: { 
+    fontSize: 25, 
+    fontFamily: "LeagueSpartan-SemiBold" 
+  },
+  bookingSubTitle: { 
+    color: "#777777ff", 
+    fontFamily: "LeagueSpartan-Regular",
+     fontSize: 18 
+    },
+  upcomingBookingsLower: { 
+    justifyContent: "space-between", 
+    alignItems: "center", 
+    flexDirection: "row" 
+  },
+  bookingDateText: { 
+    fontFamily: "LeagueSpartan-Regular", 
+    fontSize: 17, 
+    color: "#777777ff", 
+    flex: 1, 
+    marginLeft: 10 
+  },
+  detailsBtn: { 
+    backgroundColor: "#DDB476", 
+    alignItems: "center", 
+    justifyContent: "center", 
+    borderRadius: 30, 
+    paddingVertical: 10, 
+    width: 100 
+  },
+  detailsBtnText: { 
+    fontFamily: "LeagueSpartan-SemiBold",
+     color: "#FFF" 
+    },
+  vetCards: { 
+    flexDirection: "row", 
+    overflow: "visible" 
+  },
+  vetCardWrapper: { 
+    borderRadius: 30, 
+    marginRight: 20, 
+    shadowColor: '#000', 
+    shadowOffset: { width: 0, height: 4 }, 
+    shadowOpacity: 0.20, 
+    shadowRadius: 5.84, 
+    elevation: 5 
+  },
+  vetCard: { 
+    width: 300, 
+    height: 250, 
+    borderRadius: 30, 
+    overflow: "hidden", 
+    justifyContent: "flex-end" 
+  },
+  vetDetails: { 
+    backgroundColor: "#FFF", 
+    minHeight: "30%", 
+    width: "100%", 
+    padding: 20, 
+    gap: 5 
+  },
+  vetName: { 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    fontSize: 18 
+  },
+  vetLocation: { 
+    fontFamily: "LeagueSpartan-Regular", 
+    fontSize: 15, 
+    color: "#EE6F6F" 
+  },
   recVets: { width: "100%", gap: 20 },
-  vetCardWrapperFull: { width: "100%", borderRadius: 30, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 5.84, elevation: 5 },
-  vetCardFull: { width: "100%", height: 250, borderRadius: 30, overflow: "hidden", justifyContent: "flex-end" },
-  // NEW STYLES FOR AI CHAT BUTTON
+  vetCardWrapperFull: { 
+    width: "100%", 
+    borderRadius: 30, 
+    shadowColor: "#000", 
+    shadowOffset: { width: 0, height: 4 }, 
+    shadowOpacity: 0.20, 
+    shadowRadius: 5.84, 
+    elevation: 5 
+  },
+  vetCardFull: { 
+    width: "100%", 
+    height: 250, borderRadius: 30, 
+    overflow: "hidden", 
+    ustifyContent: "flex-end" 
+  },
   aiChatButton: {
     position: 'absolute',
     right: 20,
-    bottom: 110, // Above the tab bar
+    bottom: 140, // Above the tab bar
     width: 60,
     height: 60,
     borderRadius: 30,

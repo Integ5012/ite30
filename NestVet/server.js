@@ -1,18 +1,11 @@
-require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { createUploader } = require('./src/utils/upload.js');
-const uploadUserPic = createUploader("profilePic", "users");
-const uploadPetPic = createUploader("petPic", "pets");
-const uploadClinicPic = createUploader("clinicPic", "clinics");
+require('dotenv').config();
 
 const app = express();
-
-const path = require('path');
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Middleware
 app.use(cors());
@@ -32,16 +25,15 @@ const db = mysql.createPool({
 // Test database connection
 db.getConnection((err, connection) => {
   if (err) {
-    console.error('Database connection failed:', err);
+    console.error('❌ Database connection failed:', err);
   } else {
-    console.log('Connected to MySQL database');
+    console.log('✅ Connected to MySQL database');
     connection.release();
   }
 });
 
 // ==================== MIDDLEWARE ====================
 
-// Auth middleware to verify JWT token
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
@@ -59,19 +51,19 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
-// Admin middleware to check if user is admin
 const isAdmin = async (req, res, next) => {
   try {
-    const [users] = await db.promise().query(
-      'SELECT role FROM user WHERE userid = ?',
-      [req.user.userId]
+    const [credentials] = await db.promise().query(
+      'SELECT * FROM credentials WHERE userid = ? AND role = ?',
+      [req.user.userId, 'admin']
     );
 
-    if (users.length === 0 || users[0].role !== 'admin') {
+    if (credentials.length === 0) {
       return res.status(403).json({ success: false, message: 'Admin access required' });
     }
     next();
   } catch (error) {
+    console.error('Admin check error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -85,7 +77,6 @@ const getNextUserId = async () => {
 
 // ==================== AUTH ROUTES ====================
 
-// Updated Register endpoint with role support
 app.post('/api/register', async (req, res) => {
   const { firstName, lastName, email, password, phoneNum, role = 'client' } = req.body;
 
@@ -103,7 +94,6 @@ app.post('/api/register', async (req, res) => {
     });
   }
 
-  // Validate role
   if (!['admin', 'client'].includes(role)) {
     return res.status(400).json({ 
       success: false, 
@@ -143,8 +133,13 @@ app.post('/api/register', async (req, res) => {
 
     try {
       await db.promise().query(
-        'INSERT INTO user (userid, fname, lname, email, password, phoneNum, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [userid, firstName, lastName, email, hashedPassword, phoneNum, role]
+        'INSERT INTO user (userid, fname, lname, phoneNum) VALUES (?, ?, ?, ?)',
+        [userid, firstName, lastName, phoneNum]
+      );
+
+      await db.promise().query(
+        'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
+        [email, hashedPassword, userid, role]
       );
 
       await db.promise().query('COMMIT');
@@ -183,7 +178,6 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
-// Updated Login endpoint with role information
 app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
 
@@ -195,12 +189,12 @@ app.post('/api/login', async (req, res) => {
   }
 
   try {
-    const [users] = await db.promise().query(
-      'SELECT * FROM user WHERE email = ?',
+    const [credentials] = await db.promise().query(
+      'SELECT * FROM credentials WHERE email = ?',
       [email]
     );
 
-    if (users.length === 0) {
+    if (credentials.length === 0) {
       return res.status(401).json({ 
         success: false, 
         message: 'Invalid email or password' 
@@ -208,19 +202,31 @@ app.post('/api/login', async (req, res) => {
     }
 
     const cred = credentials[0];
-
-    // Compare password
     const isPasswordValid = await bcrypt.compare(password, cred.password);
 
     if (!isPasswordValid) {
       return res.status(401).json({ 
         success: false, 
-        message: 'Invalid password' 
+        message: 'Invalid email or password' 
       });
     }
 
+    const [users] = await db.promise().query(
+      'SELECT * FROM user WHERE userid = ?',
+      [cred.userid]
+    );
+
+    if (users.length === 0) {
+      return res.status(401).json({ 
+        success: false, 
+        message: 'User not found' 
+      });
+    }
+
+    const user = users[0];
+
     const token = jwt.sign(
-      { userId: user.userid, email: email, role: user.role },
+      { userId: user.userid, email: email, role: cred.role || 'client' },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -233,9 +239,9 @@ app.post('/api/login', async (req, res) => {
         userid: user.userid,
         firstName: user.fname,
         lastName: user.lname,
-        email: user.email,
+        email: email,
         phoneNum: user.phoneNum,
-        role: user.role
+        role: cred.role || 'client'
       }
     });
 
@@ -248,14 +254,14 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// ==================== EXISTING CLIENT ROUTES ====================
+// ==================== CLIENT ROUTES ====================
 
 app.get('/api/user/:id', async (req, res) => {
   const userId = req.params.id;
 
   try {
     const [users] = await db.promise().query(
-      'SELECT u.*, c.email FROM user u LEFT JOIN credentials c ON u.userid = c.userid WHERE u.userid = ?',
+      'SELECT * FROM user WHERE userid = ?',
       [userId]
     );
 
@@ -268,6 +274,11 @@ app.get('/api/user/:id', async (req, res) => {
 
     const user = users[0];
 
+    const [credentials] = await db.promise().query(
+      'SELECT email, role FROM credentials WHERE userid = ?',
+      [userId]
+    );
+
     const [pets] = await db.promise().query(
       'SELECT * FROM pet WHERE userid = ?',
       [userId]
@@ -279,10 +290,9 @@ app.get('/api/user/:id', async (req, res) => {
         userid: user.userid,
         firstName: user.fname,
         lastName: user.lname,
-        email: user.email,
+        email: credentials.length > 0 ? credentials[0].email : '',
         phoneNum: user.phoneNum,
-        imagePath: user.imagePath,
-        role: user.role
+        role: credentials.length > 0 ? credentials[0].role : 'client'
       },
       pets: pets
     });
@@ -296,12 +306,48 @@ app.get('/api/user/:id', async (req, res) => {
   }
 });
 
+app.put('/api/user/:id', async (req, res) => {
+  const userId = req.params.id;
+  const { firstName, lastName, phoneNum } = req.body;
+
+  try {
+    await db.promise().query(
+      'UPDATE user SET fname = ?, lname = ?, phoneNum = ? WHERE userid = ?',
+      [firstName, lastName, phoneNum, userId]
+    );
+
+    res.json({ success: true, message: 'Profile updated successfully' });
+  } catch (error) {
+    console.error('Update user error:', error);
+    res.status(500).json({ success: false, message: 'Server error updating profile' });
+  }
+});
+
 app.get('/api/vetclinics', async (req, res) => {
   try {
     const [clinics] = await db.promise().query('SELECT * FROM vetclinic');
     res.json({ success: true, clinics: clinics });
   } catch (error) {
     console.error('Get vet clinics error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// FIXED: Get services for a specific clinic using clinic_service junction table
+app.get('/api/clinic/:id/services', async (req, res) => {
+  const clinicId = req.params.id;
+  try {
+    const [services] = await db.promise().query(
+      `SELECT s.serviceid, s.serviceName, s.description as serviceDesc
+       FROM service s
+       INNER JOIN clinic_service cs ON s.serviceid = cs.serviceid
+       WHERE cs.clinicid = ?`,
+      [clinicId]
+    );
+
+    res.json({ success: true, services: services });
+  } catch (error) {
+    console.error('Get clinic services error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -328,6 +374,7 @@ app.get('/api/appointments/:userid', async (req, res) => {
   }
 });
 
+// FIXED: Create appointment - lookup serviceid from clinic_service junction table
 app.post('/api/appointments', async (req, res) => {
   const { userid, clinicid, petid, aptmtDateAndTime, service } = req.body;
 
@@ -339,9 +386,12 @@ app.post('/api/appointments', async (req, res) => {
   }
 
   try {
-    // Find the serviceid based on service name and clinicid
+    // Find serviceid from service name AND check if it's offered by this clinic
     const [services] = await db.promise().query(
-      'SELECT serviceid FROM service WHERE serviceName = ? AND clinicid = ?',
+      `SELECT s.serviceid 
+       FROM service s
+       INNER JOIN clinic_service cs ON s.serviceid = cs.serviceid
+       WHERE s.serviceName = ? AND cs.clinicid = ?`,
       [service, clinicid]
     );
 
@@ -356,11 +406,10 @@ app.post('/api/appointments', async (req, res) => {
 
     const [result] = await db.promise().query('SELECT MAX(aptmtid) as maxId FROM appointment');
     const aptmtid = (result[0].maxId || 0) + 1;
-    const status = "pending";
 
     await db.promise().query(
       'INSERT INTO appointment (aptmtid, aptmtDateAndTime, status, serviceid, userid, clinicid, petid) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [aptmtid, aptmtDateAndTime, status, serviceid, userid, clinicid, petid]
+      [aptmtid, aptmtDateAndTime, 'pending', serviceid, userid, clinicid, petid]
     );
 
     res.status(201).json({
@@ -379,89 +428,112 @@ app.post('/api/appointments', async (req, res) => {
 });
 
 app.post('/api/pets', async (req, res) => {
-  uploadPetPic(req, res, async (err) => {
-    if (err) {
-      console.error("Image upload error:", err);
-      return res.status(500).json({ success: false, message: "Image upload failed" });
-    }
+  const { userid, pname, species, breed, birthdate } = req.body;
 
-    const { userid, pname, species, breed, birthdate } = req.body;
-    
-    // Validation
-    if (!userid || !pname || !species || !breed || !birthdate) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'All fields are required' 
-      });
-    }
+  if (!userid || !pname || !species || !breed || !birthdate) {
+    return res.status(400).json({ 
+      success: false, 
+      message: 'All fields are required' 
+    });
+  }
 
-    // If an image was uploaded, multer adds req.file
-    const imagePath = req.file ? `/uploads/pets/${req.file.filename}` : req.body.imagePath;
+  try {
+    const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
+    const petid = (result[0].maxId || 0) + 1;
 
-    try {
-      // Get next pet id
-      const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
-      const petid = (result[0].maxId || 0) + 1;
+    await db.promise().query(
+      'INSERT INTO pet (petid, pname, species, breed, birthdate, userid) VALUES (?, ?, ?, ?, ?, ?)',
+      [petid, pname, species, breed, birthdate, userid]
+    );
 
-      // Insert pet
-      await db.promise().query(
-        'INSERT INTO pet (petid, pname, species, breed, birthdate, imagePath, userid) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [petid, pname, species, breed, birthdate, imagePath, userid]
-      );
-
-      res.status(201).json({
-        success: true,
-        message: 'Pet added successfully',
-        pet: {
-          petid: petid,
-          pname: pname,
-          species: species,
-          breed: breed,
-          birthdate: birthdate,
-          imagePath: imagePath,
-        }
-      });
-
-    } catch (error) {
-      console.error('Add pet error:', error);
-      res.status(500).json({ 
-        success: false, 
-        message: 'Server error adding pet' 
-      });
-    }
-  });
-
-  
-
-  
-});
-
-// Update user profile
-app.put('/api/user/:id', async (req, res) => {
-  const userId = req.params.id;
-  const { firstName, lastName, phoneNum } = req.body;
-
-    try {
-      await db.promise().query(
-        'UPDATE user SET fname = ?, lname = ?, phoneNum = ?, imagePath = ? WHERE userid = ?',
-        [firstName, lastName, phoneNum, imagePath, userId]
-      );
-
-    res.json({
+    res.status(201).json({
       success: true,
-      message: 'Profile updated successfully'
+      message: 'Pet added successfully',
+      pet: {
+        petid: petid,
+        pname: pname,
+        species: species,
+        breed: breed,
+        birthdate: birthdate
+      }
     });
 
   } catch (error) {
-    console.error('Update user error:', error);
+    console.error('Add pet error:', error);
     res.status(500).json({ 
       success: false, 
-      message: 'Server error updating profile' 
+      message: 'Server error adding pet' 
     });
   }
 });
 
-// Create a new service
+// ==================== ADMIN ROUTES ====================
+
+app.get('/api/admin/appointments', authenticateToken, isAdmin, async (req, res) => {
+  const { clinicid } = req.query;
+
+  try {
+    let query = `
+      SELECT a.*, 
+             v.cname, v.location, 
+             p.pname, p.breed, p.species,
+             s.serviceName,
+             u.fname, u.lname, u.phoneNum,
+             c.email
+      FROM appointment a
+      LEFT JOIN vetclinic v ON a.clinicid = v.clinicid
+      LEFT JOIN pet p ON a.petid = p.petid
+      LEFT JOIN service s ON a.serviceid = s.serviceid
+      LEFT JOIN user u ON a.userid = u.userid
+      LEFT JOIN credentials c ON u.userid = c.userid
+    `;
+
+    const params = [];
+
+    if (clinicid) {
+      query += ' WHERE a.clinicid = ?';
+      params.push(clinicid);
+    }
+
+    query += ' ORDER BY a.aptmtDateAndTime DESC';
+
+    const [appointments] = await db.promise().query(query, params);
+
+    res.json({ success: true, appointments: appointments });
+  } catch (error) {
+    console.error('Get admin appointments error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+app.put('/api/admin/appointments/:id/status', authenticateToken, isAdmin, async (req, res) => {
+  const aptmtid = req.params.id;
+  const { status } = req.body;
+
+  if (!['pending', 'accepted', 'declined', 'completed', 'cancelled'].includes(status)) {
+    return res.status(400).json({ 
+      success: false, 
+      message: 'Invalid status' 
+    });
+  }
+
+  try {
+    await db.promise().query(
+      'UPDATE appointment SET status = ? WHERE aptmtid = ?',
+      [status, aptmtid]
+    );
+
+    res.json({ 
+      success: true, 
+      message: `Appointment ${status} successfully` 
+    });
+  } catch (error) {
+    console.error('Update appointment status error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// FIXED: Create service and link to clinic via clinic_service table
 app.post('/api/admin/services', authenticateToken, isAdmin, async (req, res) => {
   const { serviceName, serviceDesc, clinicid } = req.body;
 
@@ -473,13 +545,59 @@ app.post('/api/admin/services', authenticateToken, isAdmin, async (req, res) => 
   }
 
   try {
-    const [result] = await db.promise().query('SELECT MAX(serviceid) as maxId FROM service');
-    const serviceid = (result[0].maxId || 0) + 1;
+    await db.promise().query('START TRANSACTION');
 
-    await db.promise().query(
-      'INSERT INTO service (serviceid, serviceName, serviceDesc, clinicid) VALUES (?, ?, ?, ?)',
-      [serviceid, serviceName, serviceDesc, clinicid]
+    // Check if service already exists
+    const [existingServices] = await db.promise().query(
+      'SELECT serviceid FROM service WHERE serviceName = ?',
+      [serviceName]
     );
+
+    let serviceid;
+
+    if (existingServices.length > 0) {
+      // Service exists, just link it to the clinic
+      serviceid = existingServices[0].serviceid;
+      
+      // Check if already linked
+      const [existingLink] = await db.promise().query(
+        'SELECT * FROM clinic_service WHERE clinicid = ? AND serviceid = ?',
+        [clinicid, serviceid]
+      );
+
+      if (existingLink.length > 0) {
+        await db.promise().query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: 'This service is already offered by this clinic'
+        });
+      }
+
+      // Update description if provided
+      if (serviceDesc) {
+        await db.promise().query(
+          'UPDATE service SET description = ? WHERE serviceid = ?',
+          [serviceDesc, serviceid]
+        );
+      }
+    } else {
+      // Create new service
+      const [result] = await db.promise().query('SELECT MAX(serviceid) as maxId FROM service');
+      serviceid = (result[0].maxId || 0) + 1;
+
+      await db.promise().query(
+        'INSERT INTO service (serviceid, serviceName, description) VALUES (?, ?, ?)',
+        [serviceid, serviceName, serviceDesc]
+      );
+    }
+
+    // Link service to clinic
+    await db.promise().query(
+      'INSERT INTO clinic_service (clinicid, serviceid) VALUES (?, ?)',
+      [clinicid, serviceid]
+    );
+
+    await db.promise().query('COMMIT');
 
     res.status(201).json({
       success: true,
@@ -487,24 +605,24 @@ app.post('/api/admin/services', authenticateToken, isAdmin, async (req, res) => 
       service: {
         serviceid: serviceid,
         serviceName: serviceName,
-        serviceDesc: serviceDesc,
-        clinicid: clinicid
+        serviceDesc: serviceDesc
       }
     });
   } catch (error) {
+    await db.promise().query('ROLLBACK');
     console.error('Create service error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-// Update a service
+// FIXED: Update service (updates in service table, affects all clinics offering it)
 app.put('/api/admin/services/:id', authenticateToken, isAdmin, async (req, res) => {
   const serviceid = req.params.id;
   const { serviceName, serviceDesc } = req.body;
 
   try {
     await db.promise().query(
-      'UPDATE service SET serviceName = ?, serviceDesc = ? WHERE serviceid = ?',
+      'UPDATE service SET serviceName = ?, description = ? WHERE serviceid = ?',
       [serviceName, serviceDesc, serviceid]
     );
 
@@ -515,20 +633,35 @@ app.put('/api/admin/services/:id', authenticateToken, isAdmin, async (req, res) 
   }
 });
 
-// Delete a service
+// FIXED: Delete service (removes from clinic_service first, then service table)
 app.delete('/api/admin/services/:id', authenticateToken, isAdmin, async (req, res) => {
   const serviceid = req.params.id;
 
   try {
-    await db.promise().query('DELETE FROM service WHERE serviceid = ?', [serviceid]);
+    await db.promise().query('START TRANSACTION');
+
+    // Delete from clinic_service first (foreign key)
+    await db.promise().query(
+      'DELETE FROM clinic_service WHERE serviceid = ?',
+      [serviceid]
+    );
+    
+    // Then delete from service
+    await db.promise().query(
+      'DELETE FROM service WHERE serviceid = ?',
+      [serviceid]
+    );
+
+    await db.promise().query('COMMIT');
+
     res.json({ success: true, message: 'Service deleted successfully' });
   } catch (error) {
+    await db.promise().query('ROLLBACK');
     console.error('Delete service error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-// Get clinic information
 app.get('/api/admin/clinic/:id', authenticateToken, isAdmin, async (req, res) => {
   const clinicid = req.params.id;
 
@@ -549,7 +682,6 @@ app.get('/api/admin/clinic/:id', authenticateToken, isAdmin, async (req, res) =>
   }
 });
 
-// Update clinic information
 app.put('/api/admin/clinic/:id', authenticateToken, isAdmin, async (req, res) => {
   const clinicid = req.params.id;
   const { cname, location } = req.body;
@@ -567,7 +699,6 @@ app.put('/api/admin/clinic/:id', authenticateToken, isAdmin, async (req, res) =>
   }
 });
 
-// Get appointment statistics for admin dashboard
 app.get('/api/admin/stats', authenticateToken, isAdmin, async (req, res) => {
   const { clinicid } = req.query;
 
@@ -582,17 +713,17 @@ app.get('/api/admin/stats', authenticateToken, isAdmin, async (req, res) => {
 
     const [pending] = await db.promise().query(
       `SELECT COUNT(*) as count FROM appointment ${baseWhere ? baseWhere + ' AND' : 'WHERE'} status = 'pending'`,
-      clinicid ? [...params, 'pending'] : []
+      clinicid ? [clinicid] : []
     );
 
     const [accepted] = await db.promise().query(
       `SELECT COUNT(*) as count FROM appointment ${baseWhere ? baseWhere + ' AND' : 'WHERE'} status = 'accepted'`,
-      clinicid ? [...params, 'accepted'] : []
+      clinicid ? [clinicid] : []
     );
 
     const [declined] = await db.promise().query(
       `SELECT COUNT(*) as count FROM appointment ${baseWhere ? baseWhere + ' AND' : 'WHERE'} status = 'declined'`,
-      clinicid ? [...params, 'declined'] : []
+      clinicid ? [clinicid] : []
     );
 
     res.json({

@@ -1,6 +1,18 @@
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
+import { 
+  StyleSheet, 
+  Text, 
+  View, 
+  TextInput, 
+  TouchableOpacity, 
+  Image, 
+  Alert, 
+  ActivityIndicator, 
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -33,6 +45,7 @@ export default function LoginScreen() {
   const [activeTab, setActiveTab] = useState("login");
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigation = useNavigation();
 
@@ -75,118 +88,139 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.topBarWrapper}>
-        <SafeAreaView>
-          <Image 
-            source={require("../../assets/nestvet-mainlogo.png")}
-          />
-          <View style={styles.options}>
-            <TouchableOpacity onPress={() => setActiveTab("login")} style={styles.optionItem}>
-              <Text style={[styles.optionsText, activeTab === "login" && styles.activeText]}>Log In</Text>
-              {activeTab === "login" && <View style={styles.activeLine} />}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setActiveTab("signup")} style={styles.optionItem}>
-              <Text style={[styles.optionsText, activeTab === "signup" && styles.activeText]}>Sign Up</Text>
-              {activeTab === "signup" && <View style={styles.activeLine} />}
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      </View>
-
-      <View style={[activeTab === "login" ? styles.form : styles.signupForm]}>
-        {activeTab === "login" ? (
-          <>
-            <Text style={styles.label}>Email Address</Text>
-            <TextInput
-              style={[styles.input, focusedInput === "email" && styles.inputFocused]}
-              placeholder="Email Address"
-              value={email}
-              onChangeText={setEmail}
-              onFocus={() => setFocusedInput("email")}
-              onBlur={() => setFocusedInput(null)}
-              autoCapitalize="none"
-              keyboardType="email-address"
+    <KeyboardAvoidingView 
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+    >
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        <View style={styles.topBarWrapper}>
+          <SafeAreaView>
+            <Image 
+              source={require("../../assets/nestvet-mainlogo.png")}
             />
-
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={[styles.input, focusedInput === "password" && styles.inputFocused]}
-              placeholder="Password"
-              value={password}
-              onChangeText={setPassword}
-              onFocus={() => setFocusedInput("password")}
-              onBlur={() => setFocusedInput(null)}
-              secureTextEntry
-            />
-            
-            <Text style={{
-              fontSize: 15, 
-              color: "#DDB476", 
-              fontFamily: "LeagueSpartan-Regular"
-            }}>Forgot Password?</Text>
-
-            <TouchableOpacity 
-              style={[styles.button, loading && styles.buttonDisabled]} 
-              onPress={handleLogin}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFF" />
-              ) : (
-                <Text style={{
-                  color: "#FFF", 
-                  fontSize: 20, 
-                  fontFamily: "LeagueSpartan-SemiBold", 
-                  textAlign: "center"
-                }}>Log in</Text>
-              )}
-            </TouchableOpacity>
-
-            <View style={styles.divider}>
-              <View style={styles.line}></View>
-              <Text style={{fontSize: 15, textAlign: "center", fontFamily: "LeagueSpartan-Regular"}}>Or Login with</Text>
-              <View style={styles.line}></View>
-            </View>
-            
-            <View style={styles.altLogin}>
-              <TouchableOpacity style={styles.altLoginBtn}>
-                <Image style={{width:20, height: 20}} source={require("../../assets/google.png")}/>
-                <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Google</Text>
+            <View style={styles.options}>
+              <TouchableOpacity onPress={() => setActiveTab("login")} style={styles.optionItem}>
+                <Text style={[styles.optionsText, activeTab === "login" && styles.activeText]}>Log In</Text>
+                {activeTab === "login" && <View style={styles.activeLine} />}
               </TouchableOpacity>
+              <TouchableOpacity onPress={() => setActiveTab("signup")} style={styles.optionItem}>
+                <Text style={[styles.optionsText, activeTab === "signup" && styles.activeText]}>Sign Up</Text>
+                {activeTab === "signup" && <View style={styles.activeLine} />}
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        </View>
+
+        <View style={[activeTab === "login" ? styles.form : styles.signupForm]}>
+          {activeTab === "login" ? (
+            <>
+              <Text style={styles.label}>Email Address</Text>
+              <TextInput
+                style={[styles.input, focusedInput === "email" && styles.inputFocused]}
+                placeholder="Email Address"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedInput("email")}
+                onBlur={() => setFocusedInput(null)}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+
+              <Text style={styles.label}>Password</Text>
+              <View style={styles.passwordContainer}>
+                <TextInput
+                  style={[styles.input, styles.passwordInput, focusedInput === "password" && styles.inputFocused]}
+                  placeholder="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => setFocusedInput("password")}
+                  onBlur={() => setFocusedInput(null)}
+                  secureTextEntry={!showPassword}
+                />
+                <TouchableOpacity 
+                  style={styles.eyeIcon}
+                  onPress={() => setShowPassword(!showPassword)}
+                >
+                  <Text style={styles.eyeIconText}>
+                    {showPassword ? '👁️' : '👁️‍🗨️'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
               
-              <TouchableOpacity style={styles.altLoginBtn}>
-                <Image style={{width:20, height: 20, borderRadius: 30}} source={require("../../assets/facebook.png")}/>
-                <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Facebook</Text>
+              <Text style={{
+                fontSize: 15, 
+                color: "#DDB476", 
+                fontFamily: "LeagueSpartan-Regular"
+              }}>Forgot Password?</Text>
+
+              <TouchableOpacity 
+                style={[styles.button, loading && styles.buttonDisabled]} 
+                onPress={handleLogin}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <Text style={{
+                    color: "#FFF", 
+                    fontSize: 20, 
+                    fontFamily: "LeagueSpartan-SemiBold", 
+                    textAlign: "center"
+                  }}>Log in</Text>
+                )}
               </TouchableOpacity>
-            </View>
-          </>
-        ) : (
-          <>
-            <TouchableOpacity style={styles.button} onPress={handleSignup}>
-              <Text style={{color: "#FFF", fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center"}}>Sign up with email</Text>
-            </TouchableOpacity>
 
-            <View style={styles.divider}>
-              <View style={styles.line}></View>
-              <Text style={{fontSize: 15, textAlign: "center", fontFamily: "LeagueSpartan-Regular"}}>Or sign up with</Text>
-              <View style={styles.line}></View>
-            </View>
+              <View style={styles.divider}>
+                <View style={styles.line}></View>
+                <Text style={{fontSize: 15, textAlign: "center", fontFamily: "LeagueSpartan-Regular"}}>Or Login with</Text>
+                <View style={styles.line}></View>
+              </View>
+              
+              <View style={styles.altLogin}>
+                <TouchableOpacity style={styles.altLoginBtn}>
+                  <Image style={{width:20, height: 20}} source={require("../../assets/google.png")}/>
+                  <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Google</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity style={styles.altLoginBtn}>
+                  <Image style={{width:20, height: 20, borderRadius: 30}} source={require("../../assets/facebook.png")}/>
+                  <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Facebook</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity style={styles.button} onPress={handleSignup}>
+                <Text style={{color: "#FFF", fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center"}}>Sign up with email</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity style={styles.altSignupBtn}>
-              <Image style={{width:20, height: 20}} source={require("../../assets/google.png")}/>
-              <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Continue with Google</Text>
-            </TouchableOpacity>
+              <View style={styles.divider}>
+                <View style={styles.line}></View>
+                <Text style={{fontSize: 15, textAlign: "center", fontFamily: "LeagueSpartan-Regular"}}>Or sign up with</Text>
+                <View style={styles.line}></View>
+              </View>
 
-            <TouchableOpacity style={styles.altSignupBtn}>
-              <Image style={{width:20, height: 20, borderRadius: 30}} source={require("../../assets/facebook.png")}/>
-              <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Continue with Facebook</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
+              <TouchableOpacity style={styles.altSignupBtn}>
+                <Image style={{width:20, height: 20}} source={require("../../assets/google.png")}/>
+                <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Continue with Google</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.altSignupBtn}>
+                <Image style={{width:20, height: 20, borderRadius: 30}} source={require("../../assets/facebook.png")}/>
+                <Text style={{fontSize: 20, fontFamily: "LeagueSpartan-SemiBold"}}>Continue with Facebook</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </ScrollView>
       <StatusBar style="auto" />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -194,6 +228,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F2F2F2",
+  },
+
+  scrollContent: {
+    flexGrow: 1,
   },
 
   topBarWrapper: {
@@ -245,12 +283,14 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     paddingHorizontal: 40,
     gap: 20,
+    paddingBottom: 100,
   },
 
   signupForm: {
     paddingVertical: 20,
     paddingHorizontal: 40,
     gap: 20,
+    paddingBottom: 100,
   },
 
   label: {
@@ -263,7 +303,27 @@ const styles = StyleSheet.create({
     fontSize: 20,
     borderBottomColor: "#6a6a6aff",
     borderBottomWidth: 2,
-    paddingBottom: 2
+    paddingBottom: 2,
+  },
+
+  passwordContainer: {
+    position: 'relative',
+    width: '100%',
+  },
+
+  passwordInput: {
+    paddingRight: 45,
+  },
+
+  eyeIcon: {
+    position: 'absolute',
+    right: 0,
+    bottom: 8,
+    padding: 5,
+  },
+
+  eyeIconText: {
+    fontSize: 20,
   },
 
   inputFocused: {
