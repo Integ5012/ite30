@@ -4,7 +4,29 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image, Alert, Acti
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { login } from '../utils/api.js';
+import Constants from 'expo-constants';
+
+const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
+const host = hostURI.replace('exp://', '').split(':')[0];
+const API_URL = `http://${host}:3000/api`;
+
+const login = async (email, password) => {
+  try {
+    const response = await fetch(`${API_URL}/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Login API error:', error);
+    throw error;
+  }
+};
 
 export default function LoginScreen() {
   const [focusedInput, setFocusedInput] = useState(null);
@@ -31,8 +53,12 @@ export default function LoginScreen() {
         await AsyncStorage.setItem('userToken', response.token);
         await AsyncStorage.setItem('userData', JSON.stringify(response.user));
 
-        // Navigate to home
-        navigation.replace("MainTabs");
+        // Role-based navigation
+        if (response.user.role === 'admin') {
+          navigation.replace("AdminTabs");
+        } else {
+          navigation.replace("MainTabs");
+        }
       } else {
         Alert.alert('Login Failed', response.message || 'Invalid credentials');
       }

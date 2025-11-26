@@ -86,7 +86,7 @@ export default function AIChatScreen() {
           'X-Title': 'NestVet' // Optional: Your app's name
         },
         body: JSON.stringify({
-          model: 'google/gemini-2.0-flash-exp:free', // Free model - you can change this
+          model: 'tngtech/deepseek-r1t2-chimera:free', // Free model - you can change this
           messages: [
             {
               role: 'system',
