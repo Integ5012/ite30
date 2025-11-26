@@ -1,13 +1,15 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import React from 'react';
 
 // Import all the screens
 import Home from "../screens/Home";
 import Profile from "../screens/Profile";
 import VetDetails from '../screens/VetDetails';
 import BookingScreen from '../screens/BookingScreen';
-import AddPetScreen from '../screens/AddPetScreen'; // <-- 1. IMPORT THE NEW SCREEN
+import AddPetScreen from '../screens/AddPetScreen';
+import AIChatScreen from '../screens/AIChatScreen';
 
 const Tab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
@@ -18,22 +20,19 @@ function HomeStackScreen(){
       <HomeStack.Screen name="HomeScreen" component={Home} options={{unmountOnBlur: false}}/>
       <HomeStack.Screen name="VetDetails" component={VetDetails} options={{unmountOnBlur: false}}/>
       <HomeStack.Screen name="BookingScreen" component={BookingScreen} options={{unmountOnBlur: false}}/>
-      
-      {/* 2. ADD THIS LINE */}
       <HomeStack.Screen name="AddPet" component={AddPetScreen} options={{unmountOnBlur: false}}/> 
-
+      <HomeStack.Screen name="AIChat" component={AIChatScreen} options={{unmountOnBlur: false}}/> 
     </HomeStack.Navigator>
   );
 }
 
-// ... (rest of your TabNavigator.js file is unchanged) ...
 export default function TabNavigator(){
   return(
     <Tab.Navigator 
       screenOptions={({ route }) => ({
         headerShown: false,
-        // ... (all your existing options)
         tabBarStyle: {
+          
           position: 'absolute',
           bottom: 0,
           left: 0,
