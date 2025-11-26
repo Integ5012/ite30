@@ -78,9 +78,9 @@ export const updateUserProfile = async (userId, userData) => {
     const response = await fetch(`${API_URL}/user/${userId}`, {
       method: 'PUT',
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'multipart/form-data',
       },
-      body: JSON.stringify(userData),
+      body: userData,
     });
 
     const data = await response.json();
@@ -131,9 +131,9 @@ export const addPet = async (petData) => {
     const response = await fetch(`${API_URL}/pets`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'multipart/formdata',
       },
-      body: JSON.stringify(petData),
+      body: petData,
     });
 
     const data = await response.json();

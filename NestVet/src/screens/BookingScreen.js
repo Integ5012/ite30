@@ -179,7 +179,7 @@ export default function BookingScreen(){
               <Image 
                 resizeMode="stretch" 
                 style={styles.petImage} 
-                source={require("../../assets/ronald.png")} // NOTE: Image is still hard-coded
+                source={{ uri: `http://LAPTOP-HVKS1OKR.local:3000${pet.imagePath}`}} // NOTE: Image is still hard-coded
               />
               <View>
                 <Text style={styles.petName}>{pet.pname}</Text>
