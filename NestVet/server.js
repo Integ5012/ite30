@@ -1,11 +1,18 @@
+require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-require('dotenv').config();
+const { createUploader } = require('./src/utils/upload.js');
+const uploadUserPic = createUploader("profilePic", "users");
+const uploadPetPic = createUploader("petPic", "pets");
+const uploadClinicPic = createUploader("clinicPic", "clinics");
 
 const app = express();
+
+const path = require('path');
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Middleware
 app.use(cors());
@@ -25,9 +32,9 @@ const db = mysql.createPool({
 // Test database connection
 db.getConnection((err, connection) => {
   if (err) {
-    console.error('❌ Database connection failed:', err);
+    console.error('Database connection failed:', err);
   } else {
-    console.log('✅ Connected to MySQL database');
+    console.log('Connected to MySQL database');
     connection.release();
   }
 });
@@ -65,7 +72,7 @@ app.post('/api/register', async (req, res) => {
   try {
     // Check if email already exists
     const [existingEmail] = await db.promise().query(
-      'SELECT * FROM credentials WHERE email = ?',
+      'SELECT * FROM user WHERE email = ?',
       [email]
     );
 
@@ -101,14 +108,8 @@ app.post('/api/register', async (req, res) => {
     try {
       // Insert into user table
       await db.promise().query(
-        'INSERT INTO user (userid, fname, lname, phoneNum) VALUES (?, ?, ?, ?)',
-        [userid, firstName, lastName, phoneNum]
-      );
-
-      // Insert into credentials table
-      await db.promise().query(
-        'INSERT INTO credentials (email, password, userid) VALUES (?, ?, ?)',
-        [email, hashedPassword, userid]
+        'INSERT INTO user (userid, fname, lname, email, password, phoneNum) VALUES (?, ?, ?, ?, ?, ?)',
+        [userid, firstName, lastName, phoneNum, email, hashedPassword]
       );
 
       // Commit transaction
@@ -164,7 +165,7 @@ app.post('/api/login', async (req, res) => {
   try {
     // Find credentials by email
     const [credentials] = await db.promise().query(
-      'SELECT * FROM credentials WHERE email = ?',
+      'SELECT * FROM user WHERE email = ?',
       [email]
     );
 
@@ -176,14 +177,12 @@ app.post('/api/login', async (req, res) => {
     }
 
     const cred = credentials[0];
-
     // Compare password
     const isPasswordValid = await bcrypt.compare(password, cred.password);
-
     if (!isPasswordValid) {
       return res.status(401).json({ 
         success: false, 
-        message: 'Invalid email or password' 
+        message: 'Invalid password' 
       });
     }
 
@@ -238,7 +237,7 @@ app.get('/api/user/:id', async (req, res) => {
   try {
     // Get user details
     const [users] = await db.promise().query(
-      'SELECT u.*, c.email FROM user u LEFT JOIN credentials c ON u.userid = c.userid WHERE u.userid = ?',
+      'SELECT userid, fname, lname, phoneNum, email, imagePath FROM user WHERE userid = ?',
       [userId]
     );
 
@@ -264,7 +263,8 @@ app.get('/api/user/:id', async (req, res) => {
         firstName: user.fname,
         lastName: user.lname,
         email: user.email,
-        phoneNum: user.phoneNum
+        phoneNum: user.phoneNum,
+        imagePath: user.imagePath
       },
       pets: pets
     });
@@ -342,11 +342,12 @@ app.post('/api/appointments', async (req, res) => {
     // Get next appointment id
     const [result] = await db.promise().query('SELECT MAX(aptmtid) as maxId FROM appointment');
     const aptmtid = (result[0].maxId || 0) + 1;
+    const status = "pending";
 
     // Insert appointment
     await db.promise().query(
-      'INSERT INTO appointment (aptmtid, aptmtDateAndTime, userid, clinicid, petid) VALUES (?, ?, ?, ?, ?)',
-      [aptmtid, aptmtDateAndTime, userid, clinicid, petid]
+      'INSERT INTO appointment (aptmtid, aptmtDateAndTime, status, serviceid, userid, clinicid, petid) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [aptmtid, aptmtDateAndTime, status, serviceid, userid, clinicid, petid]
     );
 
     res.status(201).json({
@@ -366,71 +367,100 @@ app.post('/api/appointments', async (req, res) => {
 
 // Add pet
 app.post('/api/pets', async (req, res) => {
-  const { userid, pname, species, breed, birthdate } = req.body;
+  uploadPetPic(req, res, async (err) => {
+    if (err) {
+      console.error("Image upload error:", err);
+      return res.status(500).json({ success: false, message: "Image upload failed" });
+    }
 
-  // Validation
-  if (!userid || !pname || !species || !breed || !birthdate) {
-    return res.status(400).json({ 
-      success: false, 
-      message: 'All fields are required' 
-    });
-  }
+    const { userid, pname, species, breed, birthdate } = req.body;
+    
+    // Validation
+    if (!userid || !pname || !species || !breed || !birthdate) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'All fields are required' 
+      });
+    }
 
-  try {
-    // Get next pet id
-    const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
-    const petid = (result[0].maxId || 0) + 1;
+    // If an image was uploaded, multer adds req.file
+    const imagePath = req.file ? `/uploads/pets/${req.file.filename}` : req.body.imagePath;
 
-    // Insert pet
-    await db.promise().query(
-      'INSERT INTO pet (petid, pname, species, breed, birthdate, userid) VALUES (?, ?, ?, ?, ?, ?)',
-      [petid, pname, species, breed, birthdate, userid]
-    );
+    try {
+      // Get next pet id
+      const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
+      const petid = (result[0].maxId || 0) + 1;
 
-    res.status(201).json({
-      success: true,
-      message: 'Pet added successfully',
-      pet: {
-        petid: petid,
-        pname: pname,
-        species: species,
-        breed: breed,
-        birthdate: birthdate
-      }
-    });
+      // Insert pet
+      await db.promise().query(
+        'INSERT INTO pet (petid, pname, species, breed, birthdate, imagePath, userid) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [petid, pname, species, breed, birthdate, imagePath, userid]
+      );
 
-  } catch (error) {
-    console.error('Add pet error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Server error adding pet' 
-    });
-  }
+      res.status(201).json({
+        success: true,
+        message: 'Pet added successfully',
+        pet: {
+          petid: petid,
+          pname: pname,
+          species: species,
+          breed: breed,
+          birthdate: birthdate,
+          imagePath: imagePath,
+        }
+      });
+
+    } catch (error) {
+      console.error('Add pet error:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: 'Server error adding pet' 
+      });
+    }
+  });
+
+  
+
+  
 });
 
 // Update user profile
-app.put('/api/user/:id', async (req, res) => {
-  const userId = req.params.id;
-  const { firstName, lastName, phoneNum } = req.body;
+app.put('/api/user/:id', (req, res) => {
 
-  try {
-    await db.promise().query(
-      'UPDATE user SET fname = ?, lname = ?, phoneNum = ? WHERE userid = ?',
-      [firstName, lastName, phoneNum, userId]
-    );
+  uploadUserPic(req, res, async (err) => {
+    if (err) {
+      console.error("Image upload error:", err);
+      return res.status(500).json({ success: false, message: "Image upload failed" });
+    }
 
-    res.json({
-      success: true,
-      message: 'Profile updated successfully'
-    });
+    const userId = req.params.id;
+    const firstName = req.body.firstName;
+    const lastName = req.body.lastName;
+    const phoneNum = req.body.phoneNum;
 
-  } catch (error) {
-    console.error('Update user error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Server error updating profile' 
-    });
-  }
+    // If an image was uploaded, multer adds req.file
+    const imagePath = req.file ? `/uploads/users/${req.file.filename}` : req.body.imagePath;
+
+    try {
+      await db.promise().query(
+        'UPDATE user SET fname = ?, lname = ?, phoneNum = ?, imagePath = ? WHERE userid = ?',
+        [firstName, lastName, phoneNum, imagePath, userId]
+      );
+
+      return res.json({
+        success: true,
+        message: 'Profile updated successfully',
+        imagePath: imagePath
+      });
+
+    } catch (error) {
+      console.error('Update user error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Server error updating profile'
+      });
+    }
+  });
 });
 
 app.get('/api/services', async (req, res) => {
@@ -451,10 +481,8 @@ app.get('/api/clinic/:id/services', async (req, res) => {
   const clinicId = req.params.id;
   try {
     const [services] = await db.promise().query(
-      `SELECT s.serviceid, s.serviceName, s.description 
-       FROM service s
-       JOIN clinic_service cs ON s.serviceid = cs.serviceid
-       WHERE cs.clinicid = ?`,
+      `SELECT serviceid, serviceName, serviceDesc 
+       FROM service WHERE clinicid = ?`,
       [clinicId]
     );
 

@@ -17,6 +17,7 @@ import { useNavigation } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addPet } from '../utils/api'; // Import your API function
+import * as ImagePicker from 'expo-image-picker';
 
 export default function AddPetScreen(){
   const navigation = useNavigation();
@@ -25,6 +26,7 @@ export default function AddPetScreen(){
   const [pname, setPname] = useState('');
   const [species, setSpecies] = useState('');
   const [breed, setBreed] = useState('');
+  const [imageUri, setImageUri] = useState('');
   
   // Date Picker State
   const [date, setDate] = useState(new Date());
@@ -61,6 +63,25 @@ export default function AddPetScreen(){
     }
   }
 
+  const handlePickImage = async () => {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert("Permission Required", "Please allow access to your photo library.");
+        return;
+      }
+  
+      const result = await ImagePicker.launchImageLibraryAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+  
+      if (result.canceled) return;
+  
+      const imageUri = result.assets[0].uri;
+      setImageUri(imageUri);
+  };
+
   // Handler for the "Add Pet" button
   const handleAddPet = async () => {
     // Validation
@@ -72,18 +93,28 @@ export default function AddPetScreen(){
     setLoading(true);
 
     // Format the birthdate for MySQL (YYYY-MM-DD)
-    const birthdate = date.toISOString().split('T')[0];
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+    const year = date.getFullYear();
+    const birthdate = `${year}-${month}-${day}`;
 
-    const petData = {
-      userid,
-      pname,
-      species,
-      breed,
-      birthdate
-    };
+    const formData = new FormData();
+    formData.append("userid", userid);
+    formData.append("pname", pname);
+    formData.append("species", species);
+    formData.append("breed", breed);
+    formData.append("birthdate", birthdate);
+
+    if (imageUri) {
+      formData.append("petPic", { 
+        uri: imageUri, 
+        name: `pet_${pname}.jpg`,
+        type: 'image/jpeg',
+      });
+    }
 
     try {
-      const response = await addPet(petData);
+      const response = await addPet(formData);
       if (response.success) {
         Alert.alert("Success", "Your pet has been added!");
         navigation.goBack(); // Go back to the previous screen (Profile or Booking)
@@ -136,6 +167,13 @@ export default function AddPetScreen(){
             value={breed}
             onChangeText={setBreed}
           />
+
+          <Text style={styles.label}>Pet image</Text>
+          <TouchableOpacity style={styles.inputBox} onPress={handlePickImage}>
+            <Text style={styles.inputText}>Add image</Text>
+            <FontAwesome name="plus-square-o" size={20} color="#333"/>
+            
+          </TouchableOpacity>
 
           <Text style={styles.label}>Birthdate</Text>
           <TouchableOpacity style={styles.inputBox} onPress={() => setShowDatePicker(true)}>

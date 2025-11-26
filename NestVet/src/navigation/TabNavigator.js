@@ -31,6 +31,7 @@ export default function TabNavigator(){
   return(
     <Tab.Navigator 
       screenOptions={({ route }) => ({
+        headerShown: false,
         // ... (all your existing options)
         tabBarStyle: {
           position: 'absolute',

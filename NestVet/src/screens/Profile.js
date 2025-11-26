@@ -19,9 +19,11 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserProfile, updateUserProfile } from '../utils/api';
 import { FontAwesome } from '@expo/vector-icons'; // <-- THIS IS THE MISSING IMPORT
+import * as ImagePicker from 'expo-image-picker';
 
 export default function Profile(){
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [imageCacheBuster, setImageCacheBuster] = useState(Date.now());
   const navigation = useNavigation();
 
   // State for user data
@@ -30,7 +32,13 @@ export default function Profile(){
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNum, setPhoneNum] = useState('');
+  const [imagePath, setImagePath] = useState('');
   const [pets, setPets] = useState([]);
+
+  const [draftFirstName, setDraftFirstName] = useState('');
+  const [draftLastName, setDraftLastName] = useState('');
+  const [draftPhoneNum, setDraftPhoneNum] = useState('');
+  const [imageUri, setImageUri] = useState('');
 
   // State for loading
   const [loading, setLoading] = useState(true);
@@ -48,7 +56,6 @@ export default function Profile(){
             
             // Fetch the most up-to-date profile from API
             const profileData = await getUserProfile(storedUser.userid);
-            
             if (profileData.success) {
               const fetchedUser = profileData.user;
               setUser(fetchedUser);
@@ -57,6 +64,10 @@ export default function Profile(){
               setEmail(fetchedUser.email);
               setPhoneNum(fetchedUser.phoneNum);
               setPets(profileData.pets || []);
+              setDraftFirstName(fetchedUser.firstName);
+              setDraftLastName(fetchedUser.lastName);
+              setDraftPhoneNum(fetchedUser.phoneNum);
+              setImagePath(fetchedUser.imagePath);
             }
           } else {
             navigation.replace("Login"); // Not logged in
@@ -84,16 +95,38 @@ export default function Profile(){
 
     setSaving(true);
     try {
-      const userData = { firstName, lastName, phoneNum };
-      const response = await updateUserProfile(user.userid, userData);
+      const formData = new FormData();
+      formData.append("firstName", draftFirstName);
+      formData.append("lastName", draftLastName);
+      formData.append("phoneNum", draftPhoneNum);
+
+      if (imageUri) {
+        formData.append("profilePic", { 
+          uri: imageUri, 
+          name: `profile_${user.userid}.jpg`,
+          type: 'image/jpeg',
+        });
+      }
+      const response = await updateUserProfile(user.userid, formData);
 
       if (response.success) {
         Alert.alert("Success", "Profile updated successfully!");
         
-        // IMPORTANT: Update the user data in AsyncStorage
-        const updatedUser = { ...user, firstName, lastName, phoneNum, email };
+        const updatedUser = { ...user, 
+          firstName: draftFirstName, 
+          lastName: draftLastName, 
+          phoneNum: draftPhoneNum,
+          imagePath: response.imagePath, 
+          email };
         setUser(updatedUser);
+        console.log(response.imagePath);
+        setImagePath(response.imagePath);
+        setImageCacheBuster(Date.now());
+        setImageUri('');
         await AsyncStorage.setItem('userData', JSON.stringify(updatedUser));
+
+        setFirstName(draftFirstName);
+        setLastName(draftLastName);
       } else {
         Alert.alert("Update Failed", response.message || "Could not update profile.");
       }
@@ -103,6 +136,25 @@ export default function Profile(){
     } finally {
       setSaving(false);
     }
+  };
+
+  const handlePickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert("Permission Required", "Please allow access to your photo library.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (result.canceled) return;
+
+    const imageUri = result.assets[0].uri;
+    setImageUri(imageUri);
   };
 
   // Keyboard listener
@@ -119,7 +171,7 @@ export default function Profile(){
       </View>
     );
   }
-
+  
   return(
     <SafeAreaView style={{flex: 1}}>
       <KeyboardAvoidingView
@@ -129,16 +181,23 @@ export default function Profile(){
           <ScrollView contentContainerStyle={styles.mainContainer} showsVerticalScrollIndicator={false}>
             <Text style={styles.headerTitle}>Your Profile</Text>
             <View style={styles.picWrapper}>
-              <ImageBackground style={styles.profilePic} source={require("../../assets/profilepic.jpg")}></ImageBackground>
+              <Image style={styles.profilePic} source={ imageUri 
+                  ? { uri: imageUri }  // preview of newly picked image
+                  : imagePath 
+                    ? { uri: `http://LAPTOP-HVKS1OKR.local:3000${imagePath}?v=${imageCacheBuster}` }
+                    : require("../../assets/profilepic.jpg") }/>
+              <TouchableOpacity style={styles.editPicBtn} onPress={handlePickImage}>
+                <FontAwesome name="camera" size={25} color="#000"/>
+              </TouchableOpacity>
             </View>
             
             <Text style={styles.userName}>{firstName} {lastName}</Text>
             
             <Text style={styles.label}>First Name</Text>
-            <TextInput style={styles.input} value={firstName} onChangeText={setFirstName} />
+            <TextInput style={styles.input} value={draftFirstName} onChangeText={setDraftFirstName} />
 
             <Text style={styles.label}>Last Name</Text>
-            <TextInput style={styles.input} value={lastName} onChangeText={setLastName} />
+            <TextInput style={styles.input} value={draftLastName} onChangeText={setDraftLastName} />
 
             <Text style={styles.label}>Email address</Text>
             <TextInput 
@@ -150,8 +209,8 @@ export default function Profile(){
             <Text style={styles.label}>Contact Number</Text>
             <TextInput 
               style={styles.input} 
-              value={phoneNum} 
-              onChangeText={setPhoneNum}
+              value={draftPhoneNum} 
+              onChangeText={setDraftPhoneNum}
               keyboardType="phone-pad"
             />
 
@@ -181,7 +240,7 @@ export default function Profile(){
             {/* --- Dynamic Pet List --- */}
             {pets.length > 0 ? pets.map(pet => (
               <TouchableOpacity key={pet.petid} style={styles.petCard}>
-                <Image resizeMode="stretch" style={styles.petImage} source={require("../../assets/ronald.png")} />
+                <Image resizeMode="stretch" style={styles.petImage} source={{ uri: `http://LAPTOP-HVKS1OKR.local:3000${pet.imagePath}?v=${imageCacheBuster}`}} />
                 <View>
                   <Text style={styles.petName}>{pet.pname}</Text>
                   <Text style={styles.petBreed}>{pet.breed} ({pet.species})</Text>
@@ -204,7 +263,7 @@ export default function Profile(){
 const styles = StyleSheet.create({
   mainContainer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 100, gap: 20 },
   headerTitle: { fontSize: 25, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center" },
-  picWrapper: { width: 210, height: 210, borderRadius: 105, borderWidth: 5, borderColor: "#FFF", alignItems: "center", justifyContent: "center", overflow: "hidden", alignSelf: "center", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 },
+  picWrapper: { width: 210, height: 210, borderRadius: 105, borderWidth: 5, borderColor: "#FFF", alignItems: "center", justifyContent: "center", alignSelf: "center", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 },
   profilePic: { width: 200, height: 200, borderRadius: 100, overflow: "hidden" },
   userName: { fontSize: 30, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center" },
   label: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold" },
@@ -235,5 +294,15 @@ const styles = StyleSheet.create({
   saveBtn: { backgroundColor: "#DDB476", padding: 20, borderRadius: 30, borderWidth: 3, borderColor: "#FFF", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5, elevation: 3 },
   saveBtnDisabled: { opacity: 0.6 },
   logoutBtn: { backgroundColor: "#ff4747ff", padding: 20, borderRadius: 30, borderWidth: 3, borderColor: "#FFF" },
-  btnText: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", color: "#FFF", textAlign: "center" }
+  btnText: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", color: "#FFF", textAlign: "center" },
+  editPicBtn: {
+    position: "absolute",
+    bottom: 10,
+    right: 10,
+    backgroundColor: "#FFFFFF",
+    padding: 8,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+  },
 });
