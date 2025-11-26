@@ -328,7 +328,7 @@ app.get('/api/appointments/:userid', async (req, res) => {
 
 // Create appointment
 app.post('/api/appointments', async (req, res) => {
-  const { userid, clinicid, petid, aptmtDateAndTime } = req.body;
+  const { userid, clinicid, petid, aptmtDateAndTime, serviceid } = req.body;
 
   // Validation
   if (!userid || !clinicid || !petid || !aptmtDateAndTime) {
@@ -374,7 +374,7 @@ app.post('/api/pets', async (req, res) => {
     }
 
     const { userid, pname, species, breed, birthdate } = req.body;
-    
+
     // Validation
     if (!userid || !pname || !species || !breed || !birthdate) {
       return res.status(400).json({ 
