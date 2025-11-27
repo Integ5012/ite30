@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Platform } from 'react-native';
 import React from 'react';
 
 // Import all the screens
@@ -27,6 +28,7 @@ function HomeStackScreen(){
 }
 
 export default function TabNavigator(){
+  const tabBarHeight = "10%";
   return(
     <Tab.Navigator 
       screenOptions={({ route }) => ({
@@ -37,7 +39,7 @@ export default function TabNavigator(){
           bottom: 0,
           left: 0,
           right: 0,
-          height: 140, 
+          height: tabBarHeight, 
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',

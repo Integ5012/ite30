@@ -18,12 +18,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getUserProfile, updateUserProfile } from '../utils/api';
+import { getUserProfile, updateUserProfile, submitFeedback } from '../utils/api';
 import { FontAwesome } from '@expo/vector-icons'; // <-- THIS IS THE MISSING IMPORT
 import * as ImagePicker from 'expo-image-picker';
 
 export default function Profile(){
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [imageCacheBuster, setImageCacheBuster] = useState(Date.now());
   const navigation = useNavigation();
 
@@ -199,13 +198,6 @@ export default function Profile(){
     setImageUri(imageUri);
   };
 
-  // Keyboard listener
-  useEffect(() => {
-    const showSub = Keyboard.addListener("keyboardDidShow", (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hideSub = Keyboard.addListener("keyboardDidHide", () => setKeyboardHeight(0));
-    return() => { showSub.remove(); hideSub.remove(); }
-  }, []);
-
   if (loading) {
     return (
       <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
@@ -219,7 +211,7 @@ export default function Profile(){
       <KeyboardAvoidingView
         style={{flex: 1}}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={keyboardHeight}>
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
           <ScrollView contentContainerStyle={styles.mainContainer} showsVerticalScrollIndicator={false}>
             <Text style={styles.headerTitle}>Your Profile</Text>
             <View style={styles.picWrapper}>
@@ -304,12 +296,14 @@ export default function Profile(){
         transparent={true}
         onRequestClose={handleSkipFeedback}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView 
+          style={styles.modalOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Rate the App</Text>
             <Text style={styles.modalSubtitle}>We'd love your feedback before you go!</Text>
 
-            {/* Star Rating */}
             <View style={styles.starContainer}>
               {[1, 2, 3, 4, 5].map((star) => (
                 <TouchableOpacity key={star} onPress={() => setRating(star)}>
@@ -323,7 +317,6 @@ export default function Profile(){
               ))}
             </View>
 
-            {/* Comments */}
             <Text style={styles.label}>Comments (optional)</Text>
             <TextInput
               style={[styles.input, styles.commentsInput]}
@@ -334,7 +327,6 @@ export default function Profile(){
               placeholder="Share your thoughts..."
             />
 
-            {/* Buttons */}
             <TouchableOpacity
               style={[styles.submitBtn, submittingFeedback && styles.saveBtnDisabled]}
               onPress={handleSubmitFeedback}
@@ -349,7 +341,7 @@ export default function Profile(){
               <Text style={styles.skipBtnText}>Logout without feedback</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -357,18 +349,85 @@ export default function Profile(){
 
 // --- STYLES ---
 const styles = StyleSheet.create({
-  mainContainer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 100, gap: 20 },
-  headerTitle: { fontSize: 25, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center" },
-  picWrapper: { width: 210, height: 210, borderRadius: 105, borderWidth: 5, borderColor: "#FFF", alignItems: "center", justifyContent: "center", alignSelf: "center", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 },
-  profilePic: { width: 200, height: 200, borderRadius: 100, overflow: "hidden" },
-  userName: { fontSize: 30, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center" },
-  label: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold" },
-  input: { backgroundColor: "#dededeff", padding: 10, borderRadius: 10, height: 50, fontSize: 20, fontFamily: "LeagueSpartan-Regular", borderWidth: 2, borderColor: "#c0c0c0ff" },
-  inputDisabled: { backgroundColor: "#f0f0f0", color: "#888" },
-  petCard: { backgroundColor: "#dededeff", padding: 20, flexDirection: "row", borderRadius: 10, borderWidth: 2, borderColor: "#c0c0c0ff", gap: 20, alignItems: 'center' },
-  petImage: { width: 80, height: 80, borderRadius: 10, borderWidth: 3, borderColor: "#ffffffff" },
-  petName: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold" },
-  petBreed: { fontSize: 15, fontFamily: "LeagueSpartan-Regular" },
+  mainContainer: { 
+    paddingHorizontal: 20, 
+    paddingTop: 10, 
+    paddingBottom: 100, 
+    gap: 20 
+  },
+  headerTitle: { 
+    fontSize: 25, 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    textAlign: "center" 
+  },
+  picWrapper: { 
+    width: 210, 
+    height: 210, 
+    borderRadius: 105, 
+    borderWidth: 5, 
+    borderColor: "#FFF", 
+    alignItems: "center", 
+    justifyContent: "center", 
+    alignSelf: "center", 
+    shadowColor: '#000', 
+    shadowOpacity: 0.1, 
+    shadowRadius: 10, 
+    elevation: 5 
+  },
+  profilePic: { 
+    width: 200, 
+    height: 200, 
+    borderRadius: 100, 
+    overflow: "hidden" 
+  },
+  userName: { 
+    fontSize: 30, 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    textAlign: "center" 
+  },
+  label: { 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-SemiBold" 
+  },
+  input: { 
+    backgroundColor: "#dededeff", 
+    padding: 10, 
+    borderRadius: 10, 
+    height: 50, 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-Regular", 
+    borderWidth: 2, 
+    borderColor: "#c0c0c0ff" 
+  },
+  inputDisabled: { 
+    backgroundColor: "#f0f0f0", 
+    color: "#888" 
+  },
+  petCard: { 
+    backgroundColor: "#dededeff", 
+    padding: 20, 
+    flexDirection: "row", 
+    borderRadius: 10, 
+    borderWidth: 2, 
+    borderColor: "#c0c0c0ff", 
+    gap: 20, 
+    alignItems: 'center' 
+  },
+  petImage: { 
+    width: 80, 
+    height: 80, 
+    borderRadius: 10, 
+    borderWidth: 3, 
+    borderColor: "#ffffffff" 
+  },
+  petName: { 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-SemiBold" 
+  },
+  petBreed: { 
+    fontSize: 15, 
+    fontFamily: "LeagueSpartan-Regular" 
+  },
   addPetBtn: {
     backgroundColor: "#e0e0e0",
     padding: 15,
@@ -387,10 +446,33 @@ const styles = StyleSheet.create({
     fontFamily: "LeagueSpartan-SemiBold",
     color: "#333",
   },
-  saveBtn: { backgroundColor: "#DDB476", padding: 20, borderRadius: 30, borderWidth: 3, borderColor: "#FFF", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5, elevation: 3 },
-  saveBtnDisabled: { opacity: 0.6 },
-  logoutBtn: { backgroundColor: "#ff4747ff", padding: 20, borderRadius: 30, borderWidth: 3, borderColor: "#FFF" },
-  btnText: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", color: "#FFF", textAlign: "center" },
+  saveBtn: { 
+    backgroundColor: "#DDB476", 
+    padding: 20, 
+    borderRadius: 30, 
+    borderWidth: 3, 
+    borderColor: "#FFF", 
+    shadowColor: '#000', 
+    shadowOpacity: 0.1, 
+    shadowRadius: 5, 
+    elevation: 3 
+  },
+  saveBtnDisabled: { 
+    opacity: 0.6 
+  },
+  logoutBtn: { 
+    backgroundColor: "#ff4747ff", 
+    padding: 20, 
+    borderRadius: 30, 
+    borderWidth: 3, 
+    borderColor: "#FFF" 
+  },
+  btnText: { 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    color: "#FFF", 
+    textAlign: "center" 
+  },
   editPicBtn: {
     position: "absolute",
     bottom: 10,
@@ -409,7 +491,9 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     backgroundColor: '#FFF',
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 32,
+    paddingBottom: 72,
     borderRadius: 20,
     width: '80%',
     alignItems: 'center',
@@ -435,8 +519,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 5,
   },
   commentsInput: {
-    height: 100,
+    minHeight: 100,
+    width: "100%",
+    padding: 14,
     textAlignVertical: 'top',
+    fontSize: 16,
+    fontFamily: "LeagueSpartan-Regular",
   },
   submitBtn: {
     backgroundColor: "#DDB476",
@@ -446,7 +534,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   skipBtn: {
-    padding: 10,
+    
   },
   skipBtnText: {
     fontSize: 16,
