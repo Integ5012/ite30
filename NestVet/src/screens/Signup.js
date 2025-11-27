@@ -3,7 +3,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { register } from '../utils/api';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 
@@ -21,16 +20,13 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   
-  // Admin-specific fields
-  const [userType, setUserType] = useState('client'); // 'client', 'admin-existing', 'admin-new'
+  // User type selection
+  const [userType, setUserType] = useState('client'); // 'client' or 'admin'
+  
+  // Clinic selection for admins
   const [clinics, setClinics] = useState([]);
   const [selectedClinic, setSelectedClinic] = useState(null);
   const [showClinicModal, setShowClinicModal] = useState(false);
-  
-  // New clinic fields
-  const [newClinicName, setNewClinicName] = useState('');
-  const [newClinicLocation, setNewClinicLocation] = useState('');
-  const [newClinicPhone, setNewClinicPhone] = useState('');
 
   useEffect(() => {
     loadClinics();
@@ -70,17 +66,10 @@ export default function Signup() {
       return;
     }
 
-    // Admin validation
-    if (userType === 'admin-existing' && !selectedClinic) {
-      Alert.alert('Error', 'Please select a clinic');
+    // Admin validation - must select a clinic
+    if (userType === 'admin' && !selectedClinic) {
+      Alert.alert('Error', 'Please select a clinic to join');
       return;
-    }
-
-    if (userType === 'admin-new') {
-      if (!newClinicName || !newClinicLocation) {
-        Alert.alert('Error', 'Please fill in clinic name and location');
-        return;
-      }
     }
 
     setLoading(true);
@@ -92,15 +81,8 @@ export default function Signup() {
         email,
         phoneNum,
         password,
-        role: userType === 'client' ? 'client' : 'admin',
-        ...(userType === 'admin-existing' && { clinicid: selectedClinic }),
-        ...(userType === 'admin-new' && {
-          newClinic: {
-            name: newClinicName,
-            location: newClinicLocation,
-            phone: newClinicPhone
-          }
-        })
+        role: userType,
+        ...(userType === 'admin' && { clinicid: selectedClinic })
       };
 
       const response = await fetch(`${API_URL}/register`, {
@@ -112,19 +94,15 @@ export default function Signup() {
       const data = await response.json();
 
       if (data.success) {
-        if (userType === 'admin-existing') {
+        if (userType === 'admin') {
+          // Admin needs approval
           Alert.alert(
             'Request Submitted', 
-            'Your request to join this clinic has been submitted. You will be notified once approved by the clinic admin.',
-            [{ text: 'OK', onPress: () => navigation.replace('Login') }]
-          );
-        } else if (userType === 'admin-new') {
-          Alert.alert(
-            'Clinic Registration Submitted',
-            'Your clinic registration request has been submitted for approval. You will be notified once approved.',
+            'Your request to join this clinic has been submitted. You will be notified once approved by the clinic administrators.',
             [{ text: 'OK', onPress: () => navigation.replace('Login') }]
           );
         } else {
+          // Client can login immediately
           await AsyncStorage.setItem('userToken', data.token);
           await AsyncStorage.setItem('userData', JSON.stringify(data.user));
           Alert.alert('Success', 'Account created successfully!', [
@@ -160,20 +138,11 @@ export default function Signup() {
           </TouchableOpacity>
           
           <TouchableOpacity
-            style={[styles.userTypeButton, userType === 'admin-existing' && styles.userTypeButtonActive]}
-            onPress={() => setUserType('admin-existing')}
+            style={[styles.userTypeButton, userType === 'admin' && styles.userTypeButtonActive]}
+            onPress={() => setUserType('admin')}
           >
-            <Text style={[styles.userTypeText, userType === 'admin-existing' && styles.userTypeTextActive]}>
-              Clinic Staff
-            </Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={[styles.userTypeButton, userType === 'admin-new' && styles.userTypeButtonActive]}
-            onPress={() => setUserType('admin-new')}
-          >
-            <Text style={[styles.userTypeText, userType === 'admin-new' && styles.userTypeTextActive]}>
-              Clinic Owner
+            <Text style={[styles.userTypeText, userType === 'admin' && styles.userTypeTextActive]}>
+              Veterinarian
             </Text>
           </TouchableOpacity>
         </View>
@@ -238,10 +207,10 @@ export default function Signup() {
           secureTextEntry
         />
 
-        {/* Clinic Selection for Existing Clinic Admin */}
-        {userType === 'admin-existing' && (
+        {/* Clinic Selection for Veterinarians */}
+        {userType === 'admin' && (
           <>
-            <Text style={styles.label}>Select Clinic</Text>
+            <Text style={styles.label}>Select Clinic to Join</Text>
             <TouchableOpacity
               style={styles.clinicSelector}
               onPress={() => setShowClinicModal(true)}
@@ -254,43 +223,7 @@ export default function Signup() {
               <Ionicons name="chevron-down" size={20} color="#666" />
             </TouchableOpacity>
             <Text style={styles.helperText}>
-              Your request will need approval from existing clinic admins
-            </Text>
-          </>
-        )}
-
-        {/* New Clinic Registration */}
-        {userType === 'admin-new' && (
-          <>
-            <Text style={styles.sectionTitle}>Clinic Information</Text>
-            
-            <Text style={styles.label}>Clinic Name</Text>
-            <TextInput 
-              style={styles.input} 
-              placeholder="Enter clinic name"
-              value={newClinicName}
-              onChangeText={setNewClinicName}
-            />
-
-            <Text style={styles.label}>Clinic Location</Text>
-            <TextInput 
-              style={styles.input} 
-              placeholder="Enter clinic address"
-              value={newClinicLocation}
-              onChangeText={setNewClinicLocation}
-            />
-
-            <Text style={styles.label}>Clinic Phone (Optional)</Text>
-            <TextInput 
-              style={styles.input} 
-              placeholder="Enter clinic phone number"
-              value={newClinicPhone}
-              onChangeText={setNewClinicPhone}
-              keyboardType="phone-pad"
-            />
-
-            <Text style={styles.helperText}>
-              Your clinic registration will be reviewed by our team
+              Your request will need approval from the clinic's administrators
             </Text>
           </>
         )}
@@ -384,19 +317,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#DDB476'
   },
   userTypeText: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'LeagueSpartan-SemiBold',
     color: '#DDB476',
     textAlign: 'center'
   },
   userTypeTextActive: {
     color: '#FFF'
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontFamily: 'LeagueSpartan-SemiBold',
-    marginTop: 10,
-    marginBottom: 15
   },
   name: {
     flexDirection: "row",
