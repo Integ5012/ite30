@@ -37,7 +37,7 @@ export default function TabNavigator(){
           bottom: 0,
           left: 0,
           right: 0,
-          height: 120, 
+          height: 140, 
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',

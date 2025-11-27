@@ -1,6 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons, FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 
 // Import admin screens
@@ -8,6 +8,7 @@ import AdminDashboard from '../screens/admin/AdminDashboard';
 import ManageAppointments from '../screens/admin/ManageAppointments';
 import ManageServices from '../screens/admin/ManageServices';
 import ClinicSettings from '../screens/admin/ClinicSettings';
+import ManageAdminRequests from '../screens/admin/ManageAdminRequests';
 
 const Tab = createBottomTabNavigator();
 const AdminStack = createNativeStackNavigator();
@@ -36,6 +37,11 @@ function AdminStackScreen() {
         component={ClinicSettings} 
         options={{ unmountOnBlur: false }}
       />
+      <AdminStack.Screen 
+        name="ManageAdminRequests" 
+        component={ManageAdminRequests} 
+        options={{ unmountOnBlur: false }}
+      />
     </AdminStack.Navigator>
   );
 }
@@ -50,7 +56,7 @@ export default function AdminTabNavigator() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: 120,
+          height: 90,
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',

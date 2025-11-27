@@ -149,7 +149,21 @@ export default function AdminDashboard() {
 
         {/* Quick Actions */}
         <Text style={styles.sectionTitle}>Quick Actions</Text>
-
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={() => navigation.navigate('ManageAdminRequests')}
+        >
+          <View style={styles.actionIconContainer}>
+            <FontAwesome name="user-plus" size={24} color="#FFF" />
+          </View>
+          <View style={styles.actionTextContainer}>
+            <Text style={styles.actionTitle}>Pending Requests</Text>
+            <Text style={styles.actionSubtitle}>
+              Approve veterinarians and new clinics
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={24} color="#666" />
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.actionButton}
           onPress={() => navigation.navigate('ManageAppointments')}
