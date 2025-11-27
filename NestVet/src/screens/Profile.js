@@ -215,7 +215,7 @@ export default function Profile(){
   }
   
   return(
-    <SafeAreaView style={{flex: 1}}>
+    <View style={{flex: 1}}>
       <KeyboardAvoidingView
         style={{flex: 1}}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -351,24 +351,91 @@ export default function Profile(){
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 // --- STYLES ---
 const styles = StyleSheet.create({
-  mainContainer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 100, gap: 20 },
-  headerTitle: { fontSize: 25, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center" },
-  picWrapper: { width: 210, height: 210, borderRadius: 105, borderWidth: 5, borderColor: "#FFF", alignItems: "center", justifyContent: "center", alignSelf: "center", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 },
-  profilePic: { width: 200, height: 200, borderRadius: 100, overflow: "hidden" },
-  userName: { fontSize: 30, fontFamily: "LeagueSpartan-SemiBold", textAlign: "center" },
-  label: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold" },
-  input: { backgroundColor: "#dededeff", padding: 10, borderRadius: 10, height: 50, fontSize: 20, fontFamily: "LeagueSpartan-Regular", borderWidth: 2, borderColor: "#c0c0c0ff" },
-  inputDisabled: { backgroundColor: "#f0f0f0", color: "#888" },
-  petCard: { backgroundColor: "#dededeff", padding: 20, flexDirection: "row", borderRadius: 10, borderWidth: 2, borderColor: "#c0c0c0ff", gap: 20, alignItems: 'center' },
-  petImage: { width: 80, height: 80, borderRadius: 10, borderWidth: 3, borderColor: "#ffffffff" },
-  petName: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold" },
-  petBreed: { fontSize: 15, fontFamily: "LeagueSpartan-Regular" },
+  mainContainer: { 
+    paddingHorizontal: 20, 
+    paddingTop: 80, 
+    paddingBottom: 150, 
+    gap: 10 
+  },
+  headerTitle: { 
+    fontSize: 25, 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    textAlign: "center" 
+  },
+  picWrapper: { 
+    width: 210, 
+    height: 210, 
+    borderRadius: 105, 
+    borderWidth: 5, 
+    borderColor: "#FFF", 
+    alignItems: "center", 
+    justifyContent: "center", 
+    alignSelf: "center", 
+    shadowColor: '#000', 
+    shadowOpacity: 0.1, 
+    shadowRadius: 10, 
+    elevation: 5 
+  },
+  profilePic: { 
+    width: 200, 
+    height: 200, 
+    borderRadius: 100, 
+    overflow: "hidden" 
+  },
+  userName: { 
+    fontSize: 30, 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    textAlign: "center" 
+  },
+  label: { 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-SemiBold" 
+  },
+  input: { 
+    backgroundColor: "#dededeff", 
+    padding: 10, 
+    borderRadius: 10, 
+    height: 50, 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-Regular",
+    borderWidth: 2, 
+    borderColor: "#c0c0c0ff" 
+  },
+  inputDisabled: { 
+    backgroundColor: "#f0f0f0", 
+    color: "#888" 
+  },
+  petCard: { 
+    backgroundColor: "#dededeff", 
+    padding: 20, 
+    flexDirection: "row", 
+    borderRadius: 10, 
+    borderWidth: 2, 
+    borderColor: "#c0c0c0ff", 
+    gap: 20, 
+    alignItems: 'center' 
+  },
+  petImage: { 
+    width: 80, 
+    height: 80, 
+    borderRadius: 10, 
+    borderWidth: 3,
+    borderColor: "#ffffffff" 
+  },
+  petName: { 
+    fontSize: 20,
+    fontFamily: "LeagueSpartan-SemiBold" 
+  },
+  petBreed: { 
+    fontSize: 15,
+    fontFamily: "LeagueSpartan-Regular" 
+  },
   addPetBtn: {
     backgroundColor: "#e0e0e0",
     padding: 15,
@@ -387,10 +454,33 @@ const styles = StyleSheet.create({
     fontFamily: "LeagueSpartan-SemiBold",
     color: "#333",
   },
-  saveBtn: { backgroundColor: "#DDB476", padding: 20, borderRadius: 30, borderWidth: 3, borderColor: "#FFF", shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5, elevation: 3 },
-  saveBtnDisabled: { opacity: 0.6 },
-  logoutBtn: { backgroundColor: "#ff4747ff", padding: 20, borderRadius: 30, borderWidth: 3, borderColor: "#FFF" },
-  btnText: { fontSize: 20, fontFamily: "LeagueSpartan-SemiBold", color: "#FFF", textAlign: "center" },
+  saveBtn: { 
+    backgroundColor: "#DDB476", 
+    padding: 20, 
+    borderRadius: 30, 
+    borderWidth: 3, 
+    borderColor: "#FFF", 
+    shadowColor: '#000', 
+    shadowOpacity: 0.1, 
+    shadowRadius: 5, 
+    elevation: 3 
+  },
+  saveBtnDisabled: { 
+    opacity: 0.6 
+  },
+  logoutBtn: { 
+    backgroundColor: "#ff4747ff", 
+    padding: 20, 
+    borderRadius: 30, 
+    borderWidth: 3, 
+    borderColor: "#FFF"
+  },
+  btnText: { 
+    fontSize: 20, 
+    fontFamily: "LeagueSpartan-SemiBold", 
+    color: "#FFF", 
+    textAlign: "center" 
+  },
   editPicBtn: {
     position: "absolute",
     bottom: 10,

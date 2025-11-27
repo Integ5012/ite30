@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
+import { Platform } from 'react-native'; // ← ADD THIS IMPORT
 
 // Import admin screens
 import AdminDashboard from '../screens/admin/AdminDashboard';
@@ -56,7 +57,7 @@ export default function AdminTabNavigator() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: 90,
+          height: "14%", // ← USE DYNAMIC HEIGHT
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',
@@ -86,6 +87,8 @@ export default function AdminTabNavigator() {
           
           return <Ionicons name={iconName} size={28} color={focused ? "#DDB476" : "#888"} />;
         },
+        tabBarActiveTintColor: "#DDB476",
+        tabBarInactiveTintColor: "#888",
       })}
     >
       <Tab.Screen 

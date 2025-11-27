@@ -357,7 +357,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
     position: 'absolute',
-    bottom: "5%",
+    bottom: 0
+    ,
     left: 0,
     right: 0
   },

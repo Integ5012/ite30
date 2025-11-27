@@ -181,8 +181,6 @@ const styles = StyleSheet.create({
   scrollView: { 
     backgroundColor: "#eaeaeaff", 
     marginTop: 40, 
-    borderTopLeftRadius: 40, 
-    borderTopRightRadius: 40, 
     zIndex: 10 
   },
   mainContainer: { 
