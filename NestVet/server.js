@@ -4,8 +4,15 @@ const cors = require('cors');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
+const { createUploader } = require('./src/utils/upload.js');
+const uploadUserPic = createUploader("profilePic", "users");
+const uploadPetPic = createUploader("petPic", "pets");
+const uploadClinicPic = createUploader("clinicPic", "clinics");
 
 const app = express();
+
+const path = require('path');
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Middleware
 app.use(cors());
@@ -54,7 +61,7 @@ const authenticateToken = (req, res, next) => {
 const isAdmin = async (req, res, next) => {
   try {
     const [credentials] = await db.promise().query(
-      'SELECT * FROM credentials WHERE userid = ? AND role = ?',
+      'SELECT * FROM user WHERE userid = ? AND role = ?',
       [req.user.userId, 'admin']
     );
 
@@ -113,7 +120,7 @@ app.post('/api/register', async (req, res) => {
   try {
     // Check existing email and phone
     const [existingEmail] = await db.promise().query(
-      'SELECT * FROM credentials WHERE email = ?',
+      'SELECT * FROM user WHERE email = ?',
       [email]
     );
 
@@ -250,7 +257,7 @@ app.post('/api/login', async (req, res) => {
 
   try {
     const [credentials] = await db.promise().query(
-      'SELECT * FROM credentials WHERE email = ?',
+      'SELECT * FROM user WHERE email = ?',
       [email]
     );
 
@@ -344,7 +351,7 @@ app.get('/api/user/:id', async (req, res) => {
     const user = users[0];
 
     const [credentials] = await db.promise().query(
-      'SELECT email, role FROM credentials WHERE userid = ?',
+      'SELECT email, role FROM user WHERE userid = ?',
       [userId]
     );
 
@@ -361,7 +368,8 @@ app.get('/api/user/:id', async (req, res) => {
         lastName: user.lname,
         email: credentials.length > 0 ? credentials[0].email : '',
         phoneNum: user.phoneNum,
-        role: credentials.length > 0 ? credentials[0].role : 'client'
+        role: credentials.length > 0 ? credentials[0].role : 'client',
+        imagePath: user.imagePath
       },
       pets: pets
     });
@@ -376,20 +384,36 @@ app.get('/api/user/:id', async (req, res) => {
 });
 
 app.put('/api/user/:id', async (req, res) => {
-  const userId = req.params.id;
-  const { firstName, lastName, phoneNum } = req.body;
+  uploadUserPic(req, res, async (err) => {
+    if (err) {
+      console.error("Image upload error:", err);
+      return res.status(500).json({ success: false, message: "Image upload failed" });
+    }
 
-  try {
-    await db.promise().query(
-      'UPDATE user SET fname = ?, lname = ?, phoneNum = ? WHERE userid = ?',
-      [firstName, lastName, phoneNum, userId]
-    );
+    const userId = req.params.id;
+    const { firstName, lastName, phoneNum } = req.body;
 
-    res.json({ success: true, message: 'Profile updated successfully' });
-  } catch (error) {
-    console.error('Update user error:', error);
-    res.status(500).json({ success: false, message: 'Server error updating profile' });
-  }
+    const imagePath = req.file ? `/uploads/users/${req.file.filename}` : req.body.imagePath;
+    try {
+      await db.promise().query(
+        'UPDATE user SET fname = ?, lname = ?, phoneNum = ?, imagePath = ? WHERE userid = ?',
+        [firstName, lastName, phoneNum, imagePath, userId]
+      );
+
+      return res.json({
+        success: true,
+        message: 'Profile updated successfully',
+        imagePath: imagePath
+      });
+
+    } catch (error) {
+      console.error('Update user error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Server error updating profile'
+      });
+    }
+  });
 });
 
 app.get('/api/vetclinics', async (req, res) => {
@@ -497,43 +521,50 @@ app.post('/api/appointments', async (req, res) => {
 });
 
 app.post('/api/pets', async (req, res) => {
-  const { userid, pname, species, breed, birthdate } = req.body;
+  uploadPetPic(req, res, async (err) => {
+    if (err) {
+      console.error("Image upload error:", err);
+      return res.status(500).json({ success: false, message: "Image upload failed" });
+    }
 
-  if (!userid || !pname || !species || !breed || !birthdate) {
-    return res.status(400).json({ 
-      success: false, 
-      message: 'All fields are required' 
-    });
-  }
+    const { userid, pname, species, breed, birthdate } = req.body;
 
-  try {
-    const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
-    const petid = (result[0].maxId || 0) + 1;
+    if (!userid || !pname || !species || !breed || !birthdate) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'All fields are required' 
+      });
+    }
+    const imagePath = req.file ? `/uploads/pets/${req.file.filename}` : req.body.imagePath;
+    try {
+      const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
+      const petid = (result[0].maxId || 0) + 1;
 
-    await db.promise().query(
-      'INSERT INTO pet (petid, pname, species, breed, birthdate, userid) VALUES (?, ?, ?, ?, ?, ?)',
-      [petid, pname, species, breed, birthdate, userid]
-    );
+      await db.promise().query(
+        'INSERT INTO pet (petid, pname, species, breed, birthdate, userid) VALUES (?, ?, ?, ?, ?, ?)',
+        [petid, pname, species, breed, birthdate, userid]
+      );
 
-    res.status(201).json({
-      success: true,
-      message: 'Pet added successfully',
-      pet: {
-        petid: petid,
-        pname: pname,
-        species: species,
-        breed: breed,
-        birthdate: birthdate
-      }
-    });
-
-  } catch (error) {
-    console.error('Add pet error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Server error adding pet' 
-    });
-  }
+      res.status(201).json({
+          success: true,
+          message: 'Pet added successfully',
+          pet: {
+            petid: petid,
+            pname: pname,
+            species: species,
+            breed: breed,
+            birthdate: birthdate,
+            imagePath: imagePath,
+          }
+        });
+    } catch (error) {
+      console.error('Add pet error:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: 'Server error adding pet' 
+      });
+    }
+  });
 });
 
 // ==================== ADMIN ROUTES ====================
