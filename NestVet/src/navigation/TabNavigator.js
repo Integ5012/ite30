@@ -86,7 +86,7 @@ export default function TabNavigator() {
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  height: tabBarHeight, // ← USE DYNAMIC HEIGHT HERE TOO
+                  height: "10%",
                   backgroundColor: '#FFF',
                   borderTopWidth: 0,
                   shadowColor: '#000',
