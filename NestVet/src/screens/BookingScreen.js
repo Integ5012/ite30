@@ -65,7 +65,7 @@ export default function BookingScreen(){
             // Format for DropDownPicker
             const formattedServices = serviceData.services.map(s => ({
               label: s.serviceName,
-              value: s.serviceName // Using name as value, you could also use s.serviceid
+              value: s.serviceid // Using name as value, you could also use s.serviceid
             }));
             setServices(formattedServices);
           } else {
@@ -119,7 +119,7 @@ export default function BookingScreen(){
       clinicid: clinic.clinicid, // Use the ID from the clinic object
       petid: selectedPet, 
       aptmtDateAndTime: aptmtDateAndTime,
-      service: selectedService // Store the selected service name
+      serviceid: selectedService, // Store the selected service name
     };
 
     // NOTE: Your 'appointment' table in the database might not have a 'service' column.

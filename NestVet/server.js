@@ -78,7 +78,16 @@ const getNextUserId = async () => {
 // ==================== AUTH ROUTES ====================
 
 app.post('/api/register', async (req, res) => {
-  const { firstName, lastName, email, password, phoneNum, role = 'client' } = req.body;
+  const { 
+    firstName, 
+    lastName, 
+    email, 
+    password, 
+    phoneNum, 
+    role = 'client',
+    clinicid,
+    newClinic 
+  } = req.body;
 
   if (!firstName || !lastName || !email || !password || !phoneNum) {
     return res.status(400).json({ 
@@ -102,6 +111,7 @@ app.post('/api/register', async (req, res) => {
   }
 
   try {
+    // Check existing email and phone
     const [existingEmail] = await db.promise().query(
       'SELECT * FROM credentials WHERE email = ?',
       [email]
@@ -132,37 +142,87 @@ app.post('/api/register', async (req, res) => {
     await db.promise().query('START TRANSACTION');
 
     try {
+      // Create user record
       await db.promise().query(
         'INSERT INTO user (userid, fname, lname, phoneNum) VALUES (?, ?, ?, ?)',
         [userid, firstName, lastName, phoneNum]
       );
 
-      await db.promise().query(
-        'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
-        [email, hashedPassword, userid, role]
-      );
+      // Handle different registration types
+      if (role === 'client') {
+        // Regular client registration
+        await db.promise().query(
+          'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
+          [email, hashedPassword, userid, 'client']
+        );
 
-      await db.promise().query('COMMIT');
+        await db.promise().query('COMMIT');
 
-      const token = jwt.sign(
-        { userId: userid, email: email, role: role },
-        process.env.JWT_SECRET,
-        { expiresIn: '7d' }
-      );
+        const token = jwt.sign(
+          { userId: userid, email: email, role: 'client' },
+          process.env.JWT_SECRET,
+          { expiresIn: '7d' }
+        );
 
-      res.status(201).json({
-        success: true,
-        message: 'User registered successfully',
-        token: token,
-        user: {
-          userid: userid,
-          firstName: firstName,
-          lastName: lastName,
-          email: email,
-          phoneNum: phoneNum,
-          role: role
-        }
-      });
+        return res.status(201).json({
+          success: true,
+          message: 'User registered successfully',
+          token: token,
+          user: {
+            userid: userid,
+            firstName: firstName,
+            lastName: lastName,
+            email: email,
+            phoneNum: phoneNum,
+            role: 'client'
+          }
+        });
+
+      } else if (role === 'admin' && clinicid) {
+        // Admin joining existing clinic - needs approval
+        await db.promise().query(
+          'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
+          [email, hashedPassword, userid, 'admin']
+        );
+
+        // Create pending admin request
+        await db.promise().query(
+          'INSERT INTO clinic_admin (userid, clinicid, status, is_owner) VALUES (?, ?, ?, ?)',
+          [userid, clinicid, 'pending', 0]
+        );
+
+        await db.promise().query('COMMIT');
+
+        return res.status(201).json({
+          success: true,
+          message: 'Admin request submitted for approval',
+          requiresApproval: true
+        });
+
+      } else if (role === 'admin' && newClinic) {
+        // New clinic owner - needs approval
+        await db.promise().query(
+          'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
+          [email, hashedPassword, userid, 'admin']
+        );
+
+        // Create clinic registration request
+        await db.promise().query(
+          'INSERT INTO clinic_registration_request (userid, clinic_name, clinic_location, clinic_phone, status) VALUES (?, ?, ?, ?, ?)',
+          [userid, newClinic.name, newClinic.location, newClinic.phone || null, 'pending']
+        );
+
+        await db.promise().query('COMMIT');
+
+        return res.status(201).json({
+          success: true,
+          message: 'Clinic registration submitted for approval',
+          requiresApproval: true
+        });
+
+      } else {
+        throw new Error('Invalid admin registration data');
+      }
 
     } catch (error) {
       await db.promise().query('ROLLBACK');
@@ -211,6 +271,14 @@ app.post('/api/login', async (req, res) => {
       });
     }
 
+    // Check if admin has pending approval
+    if (cred.role === 'admin' && !cred.clinicid) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your admin account is pending approval. Please wait for clinic admin approval.'
+      });
+    }
+
     const [users] = await db.promise().query(
       'SELECT * FROM user WHERE userid = ?',
       [cred.userid]
@@ -226,7 +294,7 @@ app.post('/api/login', async (req, res) => {
     const user = users[0];
 
     const token = jwt.sign(
-      { userId: user.userid, email: email, role: cred.role || 'client' },
+      { userId: user.userid, email: email, role: cred.role || 'client', clinicid: cred.clinicid },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -241,7 +309,8 @@ app.post('/api/login', async (req, res) => {
         lastName: user.lname,
         email: email,
         phoneNum: user.phoneNum,
-        role: cred.role || 'client'
+        role: cred.role || 'client',
+        clinicid: cred.clinicid
       }
     });
 
@@ -745,4 +814,203 @@ app.get('/api/admin/stats', authenticateToken, isAdmin, async (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
+});
+
+// ==================== ADMIN CLINIC MANAGEMENT ROUTES ====================
+
+// Get pending admin requests for a clinic (for approval)
+app.get('/api/admin/clinic/:clinicid/pending-admins', authenticateToken, isAdmin, async (req, res) => {
+  const clinicid = req.params.clinicid;
+
+  try {
+    const [requests] = await db.promise().query(
+      `SELECT ca.*, u.fname, u.lname, u.phoneNum, c.email
+       FROM clinic_admin ca
+       JOIN user u ON ca.userid = u.userid
+       JOIN credentials c ON u.userid = c.userid
+       WHERE ca.clinicid = ? AND ca.status = 'pending'
+       ORDER BY ca.requested_at DESC`,
+      [clinicid]
+    );
+
+    res.json({ success: true, requests });
+  } catch (error) {
+    console.error('Get pending admins error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Approve/reject admin request
+app.put('/api/admin/clinic-admin-request/:id', authenticateToken, isAdmin, async (req, res) => {
+  const requestId = req.params.id;
+  const { status } = req.body; // 'approved' or 'rejected'
+  const approverId = req.user.userId;
+
+  if (!['approved', 'rejected'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Invalid status' });
+  }
+
+  try {
+    await db.promise().query('START TRANSACTION');
+
+    // Update request status
+    await db.promise().query(
+      'UPDATE clinic_admin SET status = ?, approved_by = ?, approved_at = NOW() WHERE id = ?',
+      [status, approverId, requestId]
+    );
+
+    if (status === 'approved') {
+      // Get the request details
+      const [request] = await db.promise().query(
+        'SELECT userid, clinicid FROM clinic_admin WHERE id = ?',
+        [requestId]
+      );
+
+      if (request.length > 0) {
+        // Update credentials to link admin to clinic
+        await db.promise().query(
+          'UPDATE credentials SET clinicid = ? WHERE userid = ?',
+          [request[0].clinicid, request[0].userid]
+        );
+      }
+    }
+
+    await db.promise().query('COMMIT');
+
+    res.json({ 
+      success: true, 
+      message: `Request ${status} successfully` 
+    });
+  } catch (error) {
+    await db.promise().query('ROLLBACK');
+    console.error('Approve admin error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Change admin's clinic (requires approval)
+app.post('/api/admin/request-clinic-change', authenticateToken, isAdmin, async (req, res) => {
+  const { newClinicId } = req.body;
+  const userid = req.user.userId;
+
+  try {
+    // Check if already has pending request
+    const [existingRequest] = await db.promise().query(
+      'SELECT * FROM clinic_admin WHERE userid = ? AND clinicid = ? AND status = ?',
+      [userid, newClinicId, 'pending']
+    );
+
+    if (existingRequest.length > 0) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'You already have a pending request for this clinic' 
+      });
+    }
+
+    // Create new request
+    await db.promise().query(
+      'INSERT INTO clinic_admin (userid, clinicid, status, is_owner) VALUES (?, ?, ?, ?)',
+      [userid, newClinicId, 'pending', 0]
+    );
+
+    res.json({ 
+      success: true, 
+      message: 'Clinic change request submitted' 
+    });
+  } catch (error) {
+    console.error('Request clinic change error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Get pending clinic registration requests (super admin only - for now any admin can see)
+app.get('/api/admin/pending-clinic-registrations', authenticateToken, isAdmin, async (req, res) => {
+  try {
+    const [requests] = await db.promise().query(
+      `SELECT cr.*, u.fname, u.lname, u.phoneNum, c.email
+       FROM clinic_registration_request cr
+       JOIN user u ON cr.userid = u.userid
+       JOIN credentials c ON u.userid = c.userid
+       WHERE cr.status = 'pending'
+       ORDER BY cr.created_at DESC`
+    );
+
+    res.json({ success: true, requests });
+  } catch (error) {
+    console.error('Get pending clinics error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Approve/reject clinic registration
+app.put('/api/admin/clinic-registration/:id', authenticateToken, isAdmin, async (req, res) => {
+  const requestId = req.params.id;
+  const { status } = req.body; // 'approved' or 'rejected'
+  const approverId = req.user.userId;
+
+  if (!['approved', 'rejected'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Invalid status' });
+  }
+
+  try {
+    await db.promise().query('START TRANSACTION');
+
+    if (status === 'approved') {
+      // Get request details
+      const [request] = await db.promise().query(
+        'SELECT * FROM clinic_registration_request WHERE request_id = ?',
+        [requestId]
+      );
+
+      if (request.length > 0) {
+        const req = request[0];
+
+        // Create new clinic
+        const [result] = await db.promise().query(
+          'SELECT MAX(clinicid) as maxId FROM vetclinic'
+        );
+        const clinicid = (result[0].maxId || 0) + 1;
+
+        await db.promise().query(
+          'INSERT INTO vetclinic (clinicid, cname, location) VALUES (?, ?, ?)',
+          [clinicid, req.clinic_name, req.clinic_location]
+        );
+
+        // Update credentials to link owner to clinic
+        await db.promise().query(
+          'UPDATE credentials SET clinicid = ? WHERE userid = ?',
+          [clinicid, req.userid]
+        );
+
+        // Create clinic_admin record as owner
+        await db.promise().query(
+          'INSERT INTO clinic_admin (userid, clinicid, status, is_owner, approved_by, approved_at) VALUES (?, ?, ?, ?, ?, NOW())',
+          [req.userid, clinicid, 'approved', 1, approverId]
+        );
+
+        // Update request with clinic ID
+        await db.promise().query(
+          'UPDATE clinic_registration_request SET status = ?, approved_by = ?, approved_at = NOW(), clinicid = ? WHERE request_id = ?',
+          [status, approverId, clinicid, requestId]
+        );
+      }
+    } else {
+      // Just mark as rejected
+      await db.promise().query(
+        'UPDATE clinic_registration_request SET status = ?, approved_by = ?, approved_at = NOW() WHERE request_id = ?',
+        [status, approverId, requestId]
+      );
+    }
+
+    await db.promise().query('COMMIT');
+
+    res.json({ 
+      success: true, 
+      message: `Clinic registration ${status} successfully` 
+    });
+  } catch (error) {
+    await db.promise().query('ROLLBACK');
+    console.error('Approve clinic error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
 });

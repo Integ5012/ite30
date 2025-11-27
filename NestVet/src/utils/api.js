@@ -178,7 +178,7 @@ export const getAllServices = async () => {
 
 export const getClinicServices = async (clinicId) => {
   try {
-    const response = await fetch(`${API_URL}/clinic/${clinicId}/services`, {
+    const response = await fetch(`${API_URL}/clinic-services/${clinicId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
