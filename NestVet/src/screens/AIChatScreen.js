@@ -180,7 +180,7 @@ export default function AIChatScreen() {
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={0}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
       >
         <ScrollView
           ref={scrollViewRef}
@@ -227,36 +227,41 @@ export default function AIChatScreen() {
             </View>
           )}
         </ScrollView>
-
-        {/* Input Area */}
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Ask about pet care..."
-            placeholderTextColor="#999"
-            value={inputText}
-            onChangeText={setInputText}
-            multiline
-            maxLength={500}
-            returnKeyType="send"
-            onSubmitEditing={sendMessage}
-            blurOnSubmit={false}
-          />
-          <TouchableOpacity
-            style={[
-              styles.sendButton,
-              (!inputText.trim() || loading) && styles.sendButtonDisabled
-            ]}
-            onPress={sendMessage}
-            disabled={!inputText.trim() || loading}
-          >
-            <Ionicons
-              name="send"
-              size={20}
-              color={!inputText.trim() || loading ? '#ccc' : '#FFF'}
+        <KeyboardAvoidingView 
+          style={styles.keyboardAvoid}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        >
+          {/* Input Area */}
+          <View style={styles.inputContainer}>
+            <TextInput
+              style={styles.input}
+              placeholder="Ask about pet care..."
+              placeholderTextColor="#999"
+              value={inputText}
+              onChangeText={setInputText}
+              multiline
+              maxLength={500}
+              returnKeyType="send"
+              onSubmitEditing={sendMessage}
+              blurOnSubmit={false}
             />
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              style={[
+                styles.sendButton,
+                (!inputText.trim() || loading) && styles.sendButtonDisabled
+              ]}
+              onPress={sendMessage}
+              disabled={!inputText.trim() || loading}
+            >
+              <Ionicons
+                name="send"
+                size={20}
+                color={!inputText.trim() || loading ? '#ccc' : '#FFF'}
+              />
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -296,7 +301,6 @@ const styles = StyleSheet.create({
     flex: 1
   },
   messagesContainer: {
-    flex: 1
   },
   messagesContent: {
     padding: 20,
@@ -356,11 +360,6 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 20 : 12,
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
-    position: 'absolute',
-    bottom: 0
-    ,
-    left: 0,
-    right: 0
   },
   input: {
     flex: 1,
