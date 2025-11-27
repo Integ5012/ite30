@@ -11,7 +11,8 @@ import {
   Platform, 
   Keyboard, 
   Alert, 
-  ActivityIndicator 
+  ActivityIndicator,
+  Modal
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState, useCallback } from 'react';
@@ -39,6 +40,11 @@ export default function Profile(){
   const [draftLastName, setDraftLastName] = useState('');
   const [draftPhoneNum, setDraftPhoneNum] = useState('');
   const [imageUri, setImageUri] = useState('');
+
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [comments, setComments] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   // State for loading
   const [loading, setLoading] = useState(true);
@@ -82,11 +88,47 @@ export default function Profile(){
     }, [])
   );
   
-  // Logout function
-  const handleLogout = async () => {
+  // Initiate logout process (show feedback popup)
+  const initiateLogout = () => {
+    setShowFeedback(true);
+  };
+
+  // Actual logout after feedback or skip
+  const performLogout = async () => {
     await AsyncStorage.removeItem('userToken');
     await AsyncStorage.removeItem('userData');
     navigation.replace("Login");
+  };
+
+  // Submit feedback
+  const handleSubmitFeedback = async () => {
+    if (!user || rating === 0) {
+      Alert.alert("Please select a rating");
+      return;
+    }
+
+    setSubmittingFeedback(true);
+    try {
+      const response = await submitFeedback(user.userid, rating, comments);
+      if (response.success) {
+        Alert.alert("Thank you!", "Your feedback has been submitted.");
+      } else {
+        Alert.alert("Error", "Failed to submit feedback.");
+      }
+    } catch (e) {
+      console.error("Feedback submission error:", e);
+      Alert.alert("Error", "An error occurred while submitting feedback.");
+    } finally {
+      setSubmittingFeedback(false);
+      setShowFeedback(false);
+      performLogout();
+    }
+  };
+
+  // Skip feedback and logout
+  const handleSkipFeedback = () => {
+    setShowFeedback(false);
+    performLogout();
   };
 
   // --- NEW: Update Profile Function ---
@@ -250,11 +292,65 @@ export default function Profile(){
               <Text style={styles.petBreed}>No pets added yet.</Text>
             )}
 
-            <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+            <TouchableOpacity style={styles.logoutBtn} onPress={initiateLogout}>
               <Text style={styles.btnText}>Log Out</Text>
             </TouchableOpacity>
           </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={showFeedback}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={handleSkipFeedback}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Rate the App</Text>
+            <Text style={styles.modalSubtitle}>We'd love your feedback before you go!</Text>
+
+            {/* Star Rating */}
+            <View style={styles.starContainer}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity key={star} onPress={() => setRating(star)}>
+                  <FontAwesome
+                    name={star <= rating ? 'star' : 'star-o'}
+                    size={40}
+                    color={star <= rating ? '#FFD700' : '#CCC'}
+                    style={styles.star}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Comments */}
+            <Text style={styles.label}>Comments (optional)</Text>
+            <TextInput
+              style={[styles.input, styles.commentsInput]}
+              value={comments}
+              onChangeText={setComments}
+              multiline={true}
+              numberOfLines={4}
+              placeholder="Share your thoughts..."
+            />
+
+            {/* Buttons */}
+            <TouchableOpacity
+              style={[styles.submitBtn, submittingFeedback && styles.saveBtnDisabled]}
+              onPress={handleSubmitFeedback}
+              disabled={submittingFeedback}
+            >
+              <Text style={styles.btnText}>
+                {submittingFeedback ? "Submitting..." : "Submit & Logout"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.skipBtn} onPress={handleSkipFeedback}>
+              <Text style={styles.skipBtnText}>Logout without feedback</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -304,5 +400,58 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    backgroundColor: '#FFF',
+    padding: 20,
+    borderRadius: 20,
+    width: '80%',
+    alignItems: 'center',
+    gap: 20,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontFamily: "LeagueSpartan-SemiBold",
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    fontSize: 16,
+    fontFamily: "LeagueSpartan-Regular",
+    textAlign: 'center',
+    color: '#666',
+  },
+  starContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  star: {
+    marginHorizontal: 5,
+  },
+  commentsInput: {
+    height: 100,
+    textAlignVertical: 'top',
+  },
+  submitBtn: {
+    backgroundColor: "#DDB476",
+    padding: 15,
+    borderRadius: 30,
+    width: '100%',
+    alignItems: 'center',
+  },
+  skipBtn: {
+    padding: 10,
+  },
+  skipBtnText: {
+    fontSize: 16,
+    fontFamily: "LeagueSpartan-Regular",
+    color: '#666',
+    textDecorationLine: 'underline',
   },
 });
