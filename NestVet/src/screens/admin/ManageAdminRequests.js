@@ -24,9 +24,7 @@ export default function ManageAdminRequests() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [adminRequests, setAdminRequests] = useState([]);
-  const [clinicRequests, setClinicRequests] = useState([]);
   const [clinicId, setClinicId] = useState(null);
-  const [activeTab, setActiveTab] = useState('admins'); 
 
   const loadRequests = async () => {
     try {
@@ -39,7 +37,13 @@ export default function ManageAdminRequests() {
       }
 
       const userData = JSON.parse(userDataString);
-      const userClinicId = userData.clinicid || 1;
+      const userClinicId = userData.clinicid;
+      
+      if (!userClinicId) {
+        Alert.alert('Error', 'No clinic associated with your account');
+        return;
+      }
+      
       setClinicId(userClinicId);
 
       // Load admin requests for this clinic
@@ -54,26 +58,13 @@ export default function ManageAdminRequests() {
         }
       );
 
+      if (!adminResponse.ok) {
+        throw new Error(`HTTP ${adminResponse.status}`);
+      }
+
       const adminData = await adminResponse.json();
       if (adminData.success) {
         setAdminRequests(adminData.requests || []);
-      }
-
-      // Load clinic registration requests (all pending)
-      const clinicResponse = await fetch(
-        `${API_URL}/admin/pending-clinic-registrations`,
-        {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        }
-      );
-
-      const clinicData = await clinicResponse.json();
-      if (clinicData.success) {
-        setClinicRequests(clinicData.requests || []);
       }
 
     } catch (error) {
@@ -127,62 +118,16 @@ export default function ManageAdminRequests() {
     }
   };
 
-  const handleClinicRequest = async (requestId, status) => {
-    try {
-      const token = await AsyncStorage.getItem('userToken');
-
-      const response = await fetch(
-        `${API_URL}/admin/clinic-registration/${requestId}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ status })
-        }
-      );
-
-      const data = await response.json();
-
-      if (data.success) {
-        Alert.alert('Success', data.message);
-        loadRequests();
-      } else {
-        Alert.alert('Error', data.message);
-      }
-
-    } catch (error) {
-      console.error('Update clinic request error:', error);
-      Alert.alert('Error', 'Failed to update request');
-    }
-  };
-
   const confirmAdminAction = (requestId, status, name) => {
     Alert.alert(
-      status === 'approved' ? 'Approve Admin' : 'Reject Admin',
-      `Are you sure you want to ${status === 'approved' ? 'approve' : 'reject'} ${name}?`,
+      status === 'approved' ? 'Approve Veterinarian' : 'Reject Request',
+      `Are you sure you want to ${status === 'approved' ? 'approve' : 'reject'} ${name} to join your clinic?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: status === 'approved' ? 'Approve' : 'Reject',
           style: status === 'approved' ? 'default' : 'destructive',
           onPress: () => handleAdminRequest(requestId, status)
-        }
-      ]
-    );
-  };
-
-  const confirmClinicAction = (requestId, status, clinicName) => {
-    Alert.alert(
-      status === 'approved' ? 'Approve Clinic' : 'Reject Clinic',
-      `Are you sure you want to ${status === 'approved' ? 'approve' : 'reject'} "${clinicName}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: status === 'approved' ? 'Approve' : 'Reject',
-          style: status === 'approved' ? 'default' : 'destructive',
-          onPress: () => handleClinicRequest(requestId, status)
         }
       ]
     );
@@ -198,6 +143,7 @@ export default function ManageAdminRequests() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -209,25 +155,7 @@ export default function ManageAdminRequests() {
         <View style={{ width: 27 }} />
       </View>
 
-      <View style={styles.tabContainer}>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'admins' && styles.tabActive]}
-          onPress={() => setActiveTab('admins')}
-        >
-          <Text style={[styles.tabText, activeTab === 'admins' && styles.tabTextActive]}>
-            Admin Requests ({adminRequests.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'clinics' && styles.tabActive]}
-          onPress={() => setActiveTab('clinics')}
-        >
-          <Text style={[styles.tabText, activeTab === 'clinics' && styles.tabTextActive]}>
-            Clinic Requests ({clinicRequests.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
+      {/* Content */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -235,146 +163,68 @@ export default function ManageAdminRequests() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {activeTab === 'admins' ? (
-          <>
-            {adminRequests.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <FontAwesome name="users" size={64} color="#ccc" />
-                <Text style={styles.emptyText}>No pending admin requests</Text>
-              </View>
-            ) : (
-              adminRequests.map((request) => (
-                <View key={request.id} style={styles.requestCard}>
-                  <View style={styles.requestHeader}>
-                    <FontAwesome name="user-md" size={24} color="#DDB476" />
-                    <Text style={styles.requestName}>
-                      {request.fname} {request.lname}
-                    </Text>
-                  </View>
-
-                  <View style={styles.requestInfo}>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="envelope" size={16} color="#666" />
-                      <Text style={styles.infoText}>{request.email}</Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="phone" size={16} color="#666" />
-                      <Text style={styles.infoText}>{request.phoneNum}</Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="clock-o" size={16} color="#666" />
-                      <Text style={styles.infoText}>
-                        {new Date(request.requested_at).toLocaleDateString()}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.actionButtons}>
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.approveButton]}
-                      onPress={() => confirmAdminAction(
-                        request.id, 
-                        'approved', 
-                        `${request.fname} ${request.lname}`
-                      )}
-                    >
-                      <FontAwesome name="check" size={18} color="#FFF" />
-                      <Text style={styles.actionButtonText}>Approve</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.rejectButton]}
-                      onPress={() => confirmAdminAction(
-                        request.id, 
-                        'rejected', 
-                        `${request.fname} ${request.lname}`
-                      )}
-                    >
-                      <FontAwesome name="times" size={18} color="#FFF" />
-                      <Text style={styles.actionButtonText}>Reject</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ))
-            )}
-          </>
+        {adminRequests.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <FontAwesome name="users" size={64} color="#ccc" />
+            <Text style={styles.emptyText}>No pending requests</Text>
+            <Text style={styles.emptySubtext}>
+              Veterinarians who request to join your clinic will appear here
+            </Text>
+          </View>
         ) : (
-          <>
-            {clinicRequests.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <FontAwesome name="hospital-o" size={64} color="#ccc" />
-                <Text style={styles.emptyText}>No pending clinic requests</Text>
+          adminRequests.map((request) => (
+            <View key={request.id} style={styles.requestCard}>
+              <View style={styles.requestHeader}>
+                <FontAwesome name="user-md" size={24} color="#DDB476" />
+                <Text style={styles.requestName}>
+                  {request.fname} {request.lname}
+                </Text>
               </View>
-            ) : (
-              clinicRequests.map((request) => (
-                <View key={request.request_id} style={styles.requestCard}>
-                  <View style={styles.requestHeader}>
-                    <FontAwesome name="hospital-o" size={24} color="#DDB476" />
-                    <Text style={styles.requestName}>
-                      {request.clinic_name}
-                    </Text>
-                  </View>
 
-                  <View style={styles.requestInfo}>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="map-marker" size={16} color="#666" />
-                      <Text style={styles.infoText}>{request.clinic_location}</Text>
-                    </View>
-                    {request.clinic_phone && (
-                      <View style={styles.infoRow}>
-                        <FontAwesome name="phone" size={16} color="#666" />
-                        <Text style={styles.infoText}>{request.clinic_phone}</Text>
-                      </View>
-                    )}
-                    <View style={styles.divider} />
-                    <Text style={styles.ownerLabel}>Requested by:</Text>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="user" size={16} color="#666" />
-                      <Text style={styles.infoText}>
-                        {request.fname} {request.lname}
-                      </Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="envelope" size={16} color="#666" />
-                      <Text style={styles.infoText}>{request.email}</Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                      <FontAwesome name="clock-o" size={16} color="#666" />
-                      <Text style={styles.infoText}>
-                        {new Date(request.created_at).toLocaleDateString()}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.actionButtons}>
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.approveButton]}
-                      onPress={() => confirmClinicAction(
-                        request.request_id, 
-                        'approved', 
-                        request.clinic_name
-                      )}
-                    >
-                      <FontAwesome name="check" size={18} color="#FFF" />
-                      <Text style={styles.actionButtonText}>Approve</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.rejectButton]}
-                      onPress={() => confirmClinicAction(
-                        request.request_id, 
-                        'rejected', 
-                        request.clinic_name
-                      )}
-                    >
-                      <FontAwesome name="times" size={18} color="#FFF" />
-                      <Text style={styles.actionButtonText}>Reject</Text>
-                    </TouchableOpacity>
-                  </View>
+              <View style={styles.requestInfo}>
+                <View style={styles.infoRow}>
+                  <FontAwesome name="envelope" size={16} color="#666" />
+                  <Text style={styles.infoText}>{request.email}</Text>
                 </View>
-              ))
-            )}
-          </>
+                <View style={styles.infoRow}>
+                  <FontAwesome name="phone" size={16} color="#666" />
+                  <Text style={styles.infoText}>{request.phoneNum}</Text>
+                </View>
+                <View style={styles.infoRow}>
+                  <FontAwesome name="clock-o" size={16} color="#666" />
+                  <Text style={styles.infoText}>
+                    Requested: {new Date(request.requested_at).toLocaleDateString()}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.actionButtons}>
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.approveButton]}
+                  onPress={() => confirmAdminAction(
+                    request.id, 
+                    'approved', 
+                    `${request.fname} ${request.lname}`
+                  )}
+                >
+                  <FontAwesome name="check" size={18} color="#FFF" />
+                  <Text style={styles.actionButtonText}>Approve</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.rejectButton]}
+                  onPress={() => confirmAdminAction(
+                    request.id, 
+                    'rejected', 
+                    `${request.fname} ${request.lname}`
+                  )}
+                >
+                  <FontAwesome name="times" size={18} color="#FFF" />
+                  <Text style={styles.actionButtonText}>Reject</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
         )}
       </ScrollView>
     </SafeAreaView>
@@ -408,33 +258,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: 'LeagueSpartan-SemiBold'
   },
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#FFF',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0'
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 8,
-    marginHorizontal: 5,
-    backgroundColor: '#F5F5F5'
-  },
-  tabActive: {
-    backgroundColor: '#DDB476'
-  },
-  tabText: {
-    fontSize: 14,
-    fontFamily: 'LeagueSpartan-SemiBold',
-    color: '#666'
-  },
-  tabTextActive: {
-    color: '#FFF'
-  },
   scrollView: {
     flex: 1
   },
@@ -448,10 +271,18 @@ const styles = StyleSheet.create({
     paddingVertical: 60
   },
   emptyText: {
-    fontSize: 18,
-    fontFamily: 'LeagueSpartan-Regular',
+    fontSize: 20,
+    fontFamily: 'LeagueSpartan-SemiBold',
     color: '#999',
     marginTop: 20
+  },
+  emptySubtext: {
+    fontSize: 16,
+    fontFamily: 'LeagueSpartan-Regular',
+    color: '#bbb',
+    marginTop: 10,
+    textAlign: 'center',
+    paddingHorizontal: 40
   },
   requestCard: {
     backgroundColor: '#FFF',
@@ -490,17 +321,6 @@ const styles = StyleSheet.create({
     fontFamily: 'LeagueSpartan-Regular',
     color: '#666',
     flex: 1
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#E0E0E0',
-    marginVertical: 12
-  },
-  ownerLabel: {
-    fontSize: 16,
-    fontFamily: 'LeagueSpartan-SemiBold',
-    color: '#000',
-    marginBottom: 8
   },
   actionButtons: {
     flexDirection: 'row',
