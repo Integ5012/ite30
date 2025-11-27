@@ -99,23 +99,21 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
-        <View style={styles.topBarWrapper}>
-          <SafeAreaView>
-            <Image 
-              source={require("../../assets/nestvet-mainlogo.png")}
-            />
-            <View style={styles.options}>
-              <TouchableOpacity onPress={() => setActiveTab("login")} style={styles.optionItem}>
-                <Text style={[styles.optionsText, activeTab === "login" && styles.activeText]}>Log In</Text>
-                {activeTab === "login" && <View style={styles.activeLine} />}
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setActiveTab("signup")} style={styles.optionItem}>
-                <Text style={[styles.optionsText, activeTab === "signup" && styles.activeText]}>Sign Up</Text>
-                {activeTab === "signup" && <View style={styles.activeLine} />}
-              </TouchableOpacity>
-            </View>
-          </SafeAreaView>
-        </View>
+        <SafeAreaView style={styles.outerBox} edges={[]}>
+          <Image 
+          source={require("../../assets/nestvet-mainlogo.png")}/>
+          <View style={styles.options}>
+            <TouchableOpacity onPress={() => setActiveTab("login")} style={styles.optionItem}>
+              <Text style={[styles.optionsText, activeTab === "login" && styles.activeText]}>Log In</Text>
+              {activeTab === "login" && <View style={styles.activeLine} />}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setActiveTab("signup")} style={styles.optionItem}>
+              <Text style={[styles.optionsText, activeTab === "signup" && styles.activeText]}>Sign Up</Text>
+              {activeTab === "signup" && <View style={styles.activeLine} />}
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+
 
         <View style={[activeTab === "login" ? styles.form : styles.signupForm]}>
           {activeTab === "login" ? (
@@ -234,7 +232,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
-  topBarWrapper: {
+  outerBox: {
     height: 350,
     width: "100%",
     backgroundColor: "#FFF",
@@ -248,7 +246,9 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "flex-end",
+    
   },
+
 
   options: {
     flexDirection: "row",

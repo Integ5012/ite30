@@ -536,6 +536,25 @@ app.post('/api/appointments', async (req, res) => {
   }
 });
 
+app.post('/api/feedback', async (req, res) => {
+  const { userId, rating, comment } = req.body;
+
+  if (!userId || !rating || rating < 1 || rating > 5) {
+    return res.status(400).json({ success: false, message: 'Invalid input' });
+  }
+
+  try {
+    await db.promise().query(
+      'INSERT INTO feedback (rating, comment, userid) VALUES (?, ?, ?)',
+      [rating, comment, userId || null]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Feedback insertion error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
 app.post('/api/pets', async (req, res) => {
   uploadPetPic(req, res, async (err) => {
     if (err) {

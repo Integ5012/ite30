@@ -108,6 +108,22 @@ export const getAppointments = async (userId) => {
   }
 };
 
+export const submitFeedback = async (userId, rating, comment) => {
+  try {
+    const response = await fetch(`${API_URL}/feedback`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ userId, rating, comment }),
+    });
+    return await response.json();
+  } catch (error) {
+    console.error('Feedback API error:', error);
+    return { success: false, message: 'Network error' };
+  }
+};
+
 export const createAppointment = async (appointmentData) => {
   try {
     const response = await fetch(`${API_URL}/appointments`, {
