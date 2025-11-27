@@ -383,37 +383,53 @@ app.get('/api/user/:id', async (req, res) => {
   }
 });
 
-app.put('/api/user/:id', async (req, res) => {
-  uploadUserPic(req, res, async (err) => {
-    if (err) {
-      console.error("Image upload error:", err);
-      return res.status(500).json({ success: false, message: "Image upload failed" });
-    }
-
+app.put('/api/user/:id', uploadUserPic, async (req, res) => {
+  try {
     const userId = req.params.id;
     const { firstName, lastName, phoneNum } = req.body;
 
-    const imagePath = req.file ? `/uploads/users/${req.file.filename}` : req.body.imagePath;
-    try {
+    // Check if required fields are present
+    if (!firstName || !lastName || !phoneNum) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'First name, last name, and phone number are required' 
+      });
+    }
+
+    const imagePath = req.file ? `/uploads/users/${req.file.filename}` : null;
+
+    // If no new image, keep existing imagePath
+    if (imagePath) {
       await db.promise().query(
         'UPDATE user SET fname = ?, lname = ?, phoneNum = ?, imagePath = ? WHERE userid = ?',
         [firstName, lastName, phoneNum, imagePath, userId]
       );
-
-      return res.json({
-        success: true,
-        message: 'Profile updated successfully',
-        imagePath: imagePath
-      });
-
-    } catch (error) {
-      console.error('Update user error:', error);
-      return res.status(500).json({
-        success: false,
-        message: 'Server error updating profile'
-      });
+    } else {
+      await db.promise().query(
+        'UPDATE user SET fname = ?, lname = ?, phoneNum = ? WHERE userid = ?',
+        [firstName, lastName, phoneNum, userId]
+      );
     }
-  });
+
+    // Get the updated user data to return the current imagePath
+    const [updatedUser] = await db.promise().query(
+      'SELECT imagePath FROM user WHERE userid = ?',
+      [userId]
+    );
+
+    return res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      imagePath: updatedUser[0].imagePath
+    });
+
+  } catch (error) {
+    console.error('Update user error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error updating profile'
+    });
+  }
 });
 
 app.get('/api/vetclinics', async (req, res) => {
