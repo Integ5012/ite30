@@ -19,10 +19,13 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserProfile, updateUserProfile, submitFeedback } from '../utils/api';
-import { FontAwesome } from '@expo/vector-icons'; // <-- THIS IS THE MISSING IMPORT
+import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import Constants from 'expo-constants';
 
 export default function Profile(){
+  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
+  const host = hostURI.replace('exp://', '').split(':')[0];
   const [imageCacheBuster, setImageCacheBuster] = useState(Date.now());
   const navigation = useNavigation();
 
@@ -218,7 +221,7 @@ export default function Profile(){
               <Image style={styles.profilePic} source={ imageUri 
                   ? { uri: imageUri }  // preview of newly picked image
                   : imagePath 
-                    ? { uri: `http://LAPTOP-HVKS1OKR.local:3000${imagePath}?v=${imageCacheBuster}` }
+                    ? { uri: `http://${host}:3000${imagePath}?v=${imageCacheBuster}` }
                     : require("../../assets/profilepic.jpg") }/>
               <TouchableOpacity style={styles.editPicBtn} onPress={handlePickImage}>
                 <FontAwesome name="camera" size={25} color="#000"/>
@@ -274,7 +277,7 @@ export default function Profile(){
             {/* --- Dynamic Pet List --- */}
             {pets.length > 0 ? pets.map(pet => (
               <TouchableOpacity key={pet.petid} style={styles.petCard}>
-                <Image resizeMode="stretch" style={styles.petImage} source={{ uri: `http://LAPTOP-HVKS1OKR.local:3000${pet.imagePath}?v=${imageCacheBuster}`}} />
+                <Image resizeMode="stretch" style={styles.petImage} source={{ uri: `http://${host}:3000${pet.imagePath}?v=${imageCacheBuster}`}} />
                 <View>
                   <Text style={styles.petName}>{pet.pname}</Text>
                   <Text style={styles.petBreed}>{pet.breed} ({pet.species})</Text>
