@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "NestVet",
-    "slug": "NestVet",
+    "slug": "nestvet",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
