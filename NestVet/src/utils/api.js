@@ -1,120 +1,105 @@
 import Constants from 'expo-constants';
 
-// Get the debugger host
+// Get the debugger host (for local development)
 const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest?.debuggerHost;
 
-// Extract the IP address
-let host = 'localhost'; // Fallback
-
+// Extract the IP address or fallback to localhost
+let host = 'localhost';
 if (debuggerHost) {
-  // Split by ':' and take the first part (the IP address)
   host = debuggerHost.split(':')[0];
 }
 
 const API_URL = `http://${host}:3000/api`;
-
 console.log('Connecting to API at:', API_URL);
-
-// Export the API_URL for use in other files
-export { API_URL };
 
 // ==================== API FUNCTIONS ====================
 
+// Login
 export const login = async (email, password) => {
   try {
     const response = await fetch(`${API_URL}/login`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Login API error:', error);
     throw error;
   }
 };
 
+// Register
 export const register = async (userData) => {
   try {
     const response = await fetch(`${API_URL}/register`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData),
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Register API error:', error);
     throw error;
   }
 };
 
+// Get user profile
 export const getUserProfile = async (userId) => {
   try {
     const response = await fetch(`${API_URL}/user/${userId}`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Get user API error:', error);
     throw error;
   }
 };
 
-export const updateUserProfile = async (userId, userData) => {
+// Update user profile (with FormData for file uploads)
+export const updateUserProfile = async (userId, formData) => {
   try {
     const response = await fetch(`${API_URL}/user/${userId}`, {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-      body: userData,
+      headers: { 'Accept': 'application/json' }, // DON'T set Content-Type
+      body: formData,
     });
 
-    const data = await response.json();
-    return data;
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      console.error('Server response:', text);
+      throw new Error('Invalid server response');
+    }
   } catch (error) {
     console.error('Update user API error:', error);
     throw error;
   }
 };
 
+// Get appointments
 export const getAppointments = async (userId) => {
   try {
     const response = await fetch(`${API_URL}/appointments/${userId}`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Get appointments API error:', error);
     throw error;
   }
 };
 
+// Submit feedback
 export const submitFeedback = async (userId, rating, comment) => {
   try {
     const response = await fetch(`${API_URL}/feedback`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, rating, comment }),
     });
     return await response.json();
@@ -124,66 +109,63 @@ export const submitFeedback = async (userId, rating, comment) => {
   }
 };
 
+// Create appointment
 export const createAppointment = async (appointmentData) => {
   try {
     const response = await fetch(`${API_URL}/appointments`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(appointmentData),
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Create appointment API error:', error);
     throw error;
   }
 };
 
-export const addPet = async (petData) => {
+// Add pet (with FormData for file uploads)
+export const addPet = async (formData) => {
   try {
     const response = await fetch(`${API_URL}/pets`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'multipart/formdata',
-      },
-      body: petData,
+      headers: { 'Accept': 'application/json' }, // DON'T set Content-Type
+      body: formData,
     });
 
-    const data = await response.json();
-    return data;
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      console.error('Server response:', text);
+      throw new Error('Invalid server response');
+    }
   } catch (error) {
     console.error('Add pet API error:', error);
     throw error;
   }
 };
 
+// Get vet clinics
 export const getVetClinics = async () => {
   try {
     const response = await fetch(`${API_URL}/vetclinics`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
   } catch (error) {
     console.error('Get vet clinics API error:', error);
     throw error;
   }
 };
 
+// Get all services
 export const getAllServices = async () => {
   try {
     const response = await fetch(`${API_URL}/services`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
     return await response.json();
   } catch (error) {
@@ -192,15 +174,32 @@ export const getAllServices = async () => {
   }
 };
 
+// Get clinic-specific services - FIXED ENDPOINT
 export const getClinicServices = async (clinicId) => {
   try {
-    const response = await fetch(`${API_URL}/clinic-services/${clinicId}`, {
+    console.log('Fetching services for clinic:', clinicId);
+    console.log('API URL:', `${API_URL}/clinic/${clinicId}/services`);
+    
+    const response = await fetch(`${API_URL}/clinic/${clinicId}/services`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
-    return await response.json();
+    
+    console.log('Response status:', response.status);
+    
+    // Get raw text first to see what we're receiving
+    const text = await response.text();
+    
+    
+    // Parse JSON
+    const data = JSON.parse(text);
+    
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to load services');
+    }
+    
+    return data;
+    
   } catch (error) {
     console.error('Get clinic services API error:', error);
     throw error;

@@ -30,16 +30,36 @@ export default function ManageServices() {
   const [serviceName, setServiceName] = useState('');
   const [serviceDesc, setServiceDesc] = useState('');
   const [saving, setSaving] = useState(false);
+  const [availableServices, setAvailableServices] = useState([]);
 
   const clinicId = 1; // Admin's clinic ID
 
+  // Update loadServices function
   const loadServices = async () => {
     try {
-      const response = await fetch(`${API_URL}/clinic/${clinicId}/services`);
+      const token = await AsyncStorage.getItem('userToken');
+      
+      // Load services already added to this clinic
+      const response = await fetch(`${API_URL}/clinic/${clinicId}/services`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       const data = await response.json();
 
       if (data.success) {
         setServices(data.services);
+      }
+
+      // Load available services for selection
+      const availableResponse = await fetch(
+        `${API_URL}/admin/available-services?clinicid=${clinicId}`,
+        {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }
+      );
+      const availableData = await availableResponse.json();
+      
+      if (availableData.success) {
+        setAvailableServices(availableData.services);
       }
     } catch (error) {
       console.error('Load services error:', error);
@@ -62,7 +82,6 @@ export default function ManageServices() {
     setServiceDesc('');
     setModalVisible(true);
   };
-
   const openEditModal = (service) => {
     setEditMode(true);
     setCurrentService(service);
@@ -72,8 +91,8 @@ export default function ManageServices() {
   };
 
   const handleSave = async () => {
-    if (!serviceName.trim()) {
-      Alert.alert('Error', 'Service name is required');
+    if (!serviceName) {
+      Alert.alert('Error', 'Please select a service');
       return;
     }
 
@@ -82,80 +101,60 @@ export default function ManageServices() {
     try {
       const token = await AsyncStorage.getItem('userToken');
 
-      if (editMode) {
-        // Update existing service
-        const response = await fetch(
-          `${API_URL}/admin/services/${currentService.serviceid}`,
-          {
-            method: 'PUT',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              serviceName: serviceName.trim(),
-              serviceDesc: serviceDesc.trim()
-            })
-          }
-        );
+      // Find the selected service ID from availableServices
+      const selectedService = availableServices.find(s => s.serviceName === serviceName);
+      
+      if (!selectedService) {
+        Alert.alert('Error', 'Invalid service selection');
+        return;
+      }
 
-        const data = await response.json();
+      // Add service to clinic
+      const response = await fetch(`${API_URL}/admin/services`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          serviceid: selectedService.serviceid,
+          clinicid: clinicId
+        })
+      });
 
-        if (data.success) {
-          Alert.alert('Success', 'Service updated successfully');
-          setModalVisible(false);
-          loadServices();
-        } else {
-          Alert.alert('Error', data.message);
-        }
+      const data = await response.json();
+
+      if (data.success) {
+        Alert.alert('Success', 'Service added to your clinic successfully');
+        setModalVisible(false);
+        loadServices();
       } else {
-        // Create new service
-        const response = await fetch(`${API_URL}/admin/services`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            serviceName: serviceName.trim(),
-            serviceDesc: serviceDesc.trim(),
-            clinicid: clinicId
-          })
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-          Alert.alert('Success', 'Service created successfully');
-          setModalVisible(false);
-          loadServices();
-        } else {
-          Alert.alert('Error', data.message);
-        }
+        Alert.alert('Error', data.message);
       }
     } catch (error) {
-      console.error('Save service error:', error);
-      Alert.alert('Error', 'Failed to save service');
+      console.error('Add service error:', error);
+      Alert.alert('Error', 'Failed to add service');
     } finally {
       setSaving(false);
     }
   };
 
+
   const handleDelete = (service) => {
     Alert.alert(
-      'Delete Service',
-      `Are you sure you want to delete "${service.serviceName}"?`,
+      'Remove Service',
+      `Remove "${service.serviceName}" from your clinic?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Remove',
           style: 'destructive',
           onPress: async () => {
             try {
               const token = await AsyncStorage.getItem('userToken');
 
               const response = await fetch(
-                `${API_URL}/admin/services/${service.serviceid}`,
+                `${API_URL}/admin/services/${service.serviceid}?clinicid=${clinicId}`,
                 {
                   method: 'DELETE',
                   headers: {
@@ -168,14 +167,14 @@ export default function ManageServices() {
               const data = await response.json();
 
               if (data.success) {
-                Alert.alert('Success', 'Service deleted successfully');
+                Alert.alert('Success', 'Service removed from your clinic');
                 loadServices();
               } else {
                 Alert.alert('Error', data.message);
               }
             } catch (error) {
-              console.error('Delete service error:', error);
-              Alert.alert('Error', 'Failed to delete service');
+              console.error('Remove service error:', error);
+              Alert.alert('Error', 'Failed to remove service');
             }
           }
         }
@@ -232,13 +231,6 @@ export default function ManageServices() {
 
               <View style={styles.serviceActions}>
                 <TouchableOpacity
-                  style={styles.editButton}
-                  onPress={() => openEditModal(service)}
-                >
-                  <FontAwesome name="edit" size={20} color="#1976D2" />
-                </TouchableOpacity>
-
-                <TouchableOpacity
                   style={styles.deleteButton}
                   onPress={() => handleDelete(service)}
                 >
@@ -250,7 +242,6 @@ export default function ManageServices() {
         )}
       </ScrollView>
 
-      {/* Add/Edit Modal */}
       <Modal
         visible={modalVisible}
         animationType="slide"
@@ -260,45 +251,60 @@ export default function ManageServices() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {editMode ? 'Edit Service' : 'Add Service'}
-              </Text>
+              <Text style={styles.modalTitle}>Add Service to Clinic</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
                 <Ionicons name="close" size={28} color="#666" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.label}>Service Name *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g., Vaccination, Check-up"
-              value={serviceName}
-              onChangeText={setServiceName}
-            />
-
-            <Text style={styles.label}>Description</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              placeholder="Brief description of the service"
-              value={serviceDesc}
-              onChangeText={setServiceDesc}
-              multiline
-              numberOfLines={4}
-            />
-
-            <TouchableOpacity
-              style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-              onPress={handleSave}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFF" />
-              ) : (
-                <Text style={styles.saveButtonText}>
-                  {editMode ? 'Update Service' : 'Add Service'}
+            <Text style={styles.label}>Select Service *</Text>
+            <View style={styles.pickerContainer}>
+              {availableServices.length === 0 ? (
+                <Text style={styles.noServicesText}>
+                  All available services have been added to your clinic
                 </Text>
+              ) : (
+                availableServices.map((service) => (
+                  <TouchableOpacity
+                    key={service.serviceid}
+                    style={[
+                      styles.serviceOption,
+                      serviceName === service.serviceName && styles.serviceOptionSelected
+                    ]}
+                    onPress={() => {
+                      setServiceName(service.serviceName);
+                      setServiceDesc(service.description || '');
+                    }}
+                  >
+                    <View style={styles.radioCircle}>
+                      {serviceName === service.serviceName && (
+                        <View style={styles.radioCircleSelected} />
+                      )}
+                    </View>
+                    <View style={styles.serviceOptionText}>
+                      <Text style={styles.serviceOptionName}>{service.serviceName}</Text>
+                      {service.description && (
+                        <Text style={styles.serviceOptionDesc}>{service.description}</Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                ))
               )}
-            </TouchableOpacity>
+            </View>
+
+            {availableServices.length > 0 && (
+              <TouchableOpacity
+                style={[styles.saveButton, (saving || !serviceName) && styles.saveButtonDisabled]}
+                onPress={handleSave}
+                disabled={saving || !serviceName}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <Text style={styles.saveButtonText}>Add to My Clinic</Text>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </Modal>
@@ -464,5 +470,61 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 18,
     fontFamily: 'LeagueSpartan-SemiBold'
+  },
+  pickerContainer: {
+    maxHeight: 400,
+    marginBottom: 20
+  },
+  serviceOption: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 15,
+    borderRadius: 10,
+    backgroundColor: '#F5F5F5',
+    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: 'transparent'
+  },
+  serviceOptionSelected: {
+    backgroundColor: '#FFF3E0',
+    borderColor: '#DDB476'
+  },
+  radioCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#DDB476',
+    marginRight: 12,
+    marginTop: 2,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  radioCircleSelected: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#DDB476'
+  },
+  serviceOptionText: {
+    flex: 1
+  },
+  serviceOptionName: {
+    fontSize: 16,
+    fontFamily: 'LeagueSpartan-SemiBold',
+    color: '#000'
+  },
+  serviceOptionDesc: {
+    fontSize: 14,
+    fontFamily: 'LeagueSpartan-Regular',
+    color: '#666',
+    marginTop: 3
+  },
+  noServicesText: {
+    fontSize: 16,
+    fontFamily: 'LeagueSpartan-Regular',
+    color: '#666',
+    textAlign: 'center',
+    padding: 20
   }
 });
