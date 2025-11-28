@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import React, { useState, useCallback } from 'react';
 import { getUserProfile, getAppointments, getVetClinics } from '../utils/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function BookingHistory() {
   const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
@@ -13,6 +14,7 @@ export default function BookingHistory() {
 
   const [user, setUser] = useState(null);
   const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
@@ -65,7 +67,7 @@ export default function BookingHistory() {
   return (
     <View style={{flex: 1}}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backIcon} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backIcon} onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Ionicons name="chevron-back" size={27} color="black"/>
         </TouchableOpacity>
         <Text style={styles.headerText}>Booking History</Text>
@@ -77,7 +79,7 @@ export default function BookingHistory() {
         contentContainerStyle={{ paddingBottom: 100 }}
       >
         {appointments.map(appointment => (
-          <View style={styles.bookings}>
+          <View key={appointment.aptmtid} style={styles.bookings}>
             <View style={styles.bookingsUpper}>
               <FontAwesome name="stethoscope" size={34} color="black" />
               <View>
@@ -90,6 +92,18 @@ export default function BookingHistory() {
               <Text style={styles.bookingDateText}>
                 {formatBookingDate(appointment.aptmtDateAndTime)}
               </Text>
+              <View style={{
+                backgroundColor: statusStyles[appointment.status]?.bg || '#FFF',
+                borderColor: statusStyles[appointment.status]?.border || '#DDD',
+                borderWidth: 1,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 20,
+              }}>
+                <Text style={{ color: statusStyles[appointment.status]?.text || '#000', fontFamily: "LeagueSpartan-Regular" }}>
+                  {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1)}
+                </Text>
+              </View>
             </View>
           </View>
         ))}
@@ -98,30 +112,46 @@ export default function BookingHistory() {
   );
 }
 
+const statusStyles = {
+  pending:    { bg: '#FFFBEB', border: '#F59E0B', text: '#92400E' },
+  accepted:   { bg: '#ECFDF5', border: '#10B981', text: '#065F46' },
+  declined:   { bg: '#FEF2F2', border: '#EF4444', text: '#991B1B' },
+  completed:  { bg: '#ECFDF5', border: '#059669', text: '#064E3B' },
+  cancelled:  { bg: '#F7F7F8', border: '#9CA3AF', text: '#374151' },
+};
+
 const styles = StyleSheet.create({
   topBar: {
-    height: 100,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#FFF",
-    paddingTop: 30
+    height: 120,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFF',
+    paddingTop: Constants.statusBarHeight || 20,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
   },
-  backIcon: {
-    position: "absolute",
-    left: 20,
-    top: 60
+
+  backButton: {
+    position: 'absolute',
+    left: 16,
+    zIndex: 10,
   },
+
   headerText: {
-    fontSize: 25,
+    fontSize: 24,
     fontFamily: "LeagueSpartan-SemiBold",
-    textAlign: "center"
+    flex: 1,
+    textAlign: 'center',
+    marginLeft: -30,
   },
   scrollView: { 
     backgroundColor: "#eaeaeaff", 
-    marginTop: 40, 
-    zIndex: 10 
+    padding: 20,
   },
   bookings: { 
+    marginVertical: 10,
     backgroundColor: "#FFF", 
     padding: 20, 
     borderRadius: 30, 

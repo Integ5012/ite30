@@ -123,7 +123,7 @@ export default function Home() {
                 <FontAwesome name="stethoscope" size={34} color="black" />
                 <View>
                   <Text style={styles.bookingTitle}>{upcomingBooking.cname || "Clinic Visit"}</Text>
-                  <Text style={styles.bookingSubTitle}>{upcomingBooking.pname || "Your Pet"}</Text>
+                  <Text style={styles.bookingSubTitle}>For: {upcomingBooking.pname || "Your Pet"}</Text>
                 </View>
               </View>
               <View style={styles.upcomingBookingsLower}>
@@ -131,9 +131,18 @@ export default function Home() {
                 <Text style={styles.bookingDateText}>
                   {formatBookingDate(upcomingBooking.aptmtDateAndTime)}
                 </Text>
-                <TouchableOpacity style={styles.detailsBtn}>
-                  <Text style={styles.detailsBtnText}>Details</Text>
-                </TouchableOpacity>
+                <View style={{
+                  backgroundColor: statusStyles[upcomingBooking.status]?.bg || '#FFF',
+                  borderColor: statusStyles[upcomingBooking.status]?.border || '#DDD',
+                  borderWidth: 1,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 20,
+                }}>
+                  <Text style={{ color: statusStyles[upcomingBooking.status]?.text || '#000', fontFamily: "LeagueSpartan-Regular" }}>
+                    {upcomingBooking.status.charAt(0).toUpperCase() + upcomingBooking.status.slice(1)}
+                  </Text>
+                </View>
               </View>
             </View>
           ) : (
@@ -179,6 +188,14 @@ export default function Home() {
     </View>
   );
 }
+
+const statusStyles = {
+  pending:    { bg: '#FFFBEB', border: '#F59E0B', text: '#92400E' },
+  accepted:   { bg: '#ECFDF5', border: '#10B981', text: '#065F46' },
+  declined:   { bg: '#FEF2F2', border: '#EF4444', text: '#991B1B' },
+  completed:  { bg: '#ECFDF5', border: '#059669', text: '#064E3B' },
+  cancelled:  { bg: '#F7F7F8', border: '#9CA3AF', text: '#374151' },
+};
 
 const styles = StyleSheet.create({
   scrollView: { 

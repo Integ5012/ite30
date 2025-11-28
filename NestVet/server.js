@@ -443,7 +443,7 @@ app.get('/api/user/:id', async (req, res) => {
         email: user.email,
         phoneNum: user.phoneNum,
         role: user.role || 'client',
-        clinicid: user.clinicid
+        imagePath: user.imagePath
       },
       pets: pets
     });
