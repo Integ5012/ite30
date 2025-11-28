@@ -17,7 +17,8 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nanashaker.NestVet"
+      "bundleIdentifier": "com.nanashaker.NestVet",
+      "jsEngine": "hermes"
     },
     "android": {
       "adaptiveIcon": {
@@ -25,7 +26,8 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.nanashaker.NestVet",
-      "versionCode": 1
+      "versionCode": 1,
+      "jsEngine": "hermes"
     },
     "web": {
       "favicon": "./assets/favicon.png"
