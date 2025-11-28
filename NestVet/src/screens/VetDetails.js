@@ -1,18 +1,34 @@
 import { Text, View, StyleSheet, Image, TouchableOpacity, ScrollView} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import React from "react"; // Import React
+import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
+import {useCallback, useState } from "react"; // Import React
+import Constants from 'expo-constants';
+import { getClinicServices } from "../utils/api";
 
 export default function VetDetails(){
+  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
+  const host = hostURI.replace('exp://', '').split(':')[0];
   const navigation = useNavigation();
-  const route = useRoute(); // Hook to get params
+  const route = useRoute();
+  const [services, setServices] = useState([]);
   
-  // Get the clinic object passed from Home.js
   const { clinic } = route.params;
 
+  useFocusEffect(
+    useCallback(() => {
+      const loadData = async () => {
+        const services = await getClinicServices(clinic.clinicid);
+
+        if (services.success) {
+          setServices(services.services);
+        }
+      };
+      loadData();
+    }, [])
+  );
+
   const handleBooking = () => {
-    // This sends the CORRECT parameter (the entire clinic object)
     navigation.navigate("BookingScreen", { clinic: clinic }); 
   };
   
@@ -27,28 +43,31 @@ export default function VetDetails(){
       
       <ScrollView contentContainerStyle={{flexGrow: 1, paddingBottom: 100}} showsVerticalScrollIndicator={false}>
         <View>
-          <Image style={styles.image} source={require("../../assets/clinic1.jpg")} resizeMode="cover"></Image>
+          <Image style={styles.image} source={{ uri: `http://${host}:3000${clinic.imagePath}`}} resizeMode="cover"></Image>
           <View style={styles.vetDetails}>
-            {/* Display dynamic data */}
+            
             <Text style={styles.clinicName}>{clinic.cname}</Text>
             <View style={styles.line}></View>
-            {/* You'll need to add columns to your DB for this info */}
+            
             <Text style={styles.clinicInfo}>+63 912 345 678</Text>
           </View>
         </View>
         <View style={styles.container}>
           <View style={styles.card}>
             <Text style={styles.label}>Location</Text>
-            {/* Display dynamic data */}
+            
             <Text style={styles.locationText}>{clinic.location}</Text>
           </View>
 
           <View style={styles.card}>
             <Text style={styles.label}>Services Offered</Text>
             {/* This will be loaded from your new 'service' tables */}
-            <Text style={styles.servicesText}>
-              Services data will be loaded here. (e.g., Check-ups, Vaccinations, etc.)
-            </Text>
+            {services.map(service => (
+              <Text key={service.serviceid} style={styles.servicesText}>
+                {service.serviceName}
+              </Text>
+            ))}
+            
           </View>
 
           <TouchableOpacity style={styles.button} onPress={handleBooking}>

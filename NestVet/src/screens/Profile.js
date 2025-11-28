@@ -102,6 +102,10 @@ export default function Profile(){
     navigation.replace("Login");
   };
 
+  const handleBookingHistory = () => {
+    navigation.navigate("Home", { screen: "BookingHistory" });
+  };
+  
   // Submit feedback
   const handleSubmitFeedback = async () => {
     if (!user || rating === 0) {
@@ -286,6 +290,15 @@ export default function Profile(){
             )) : (
               <Text style={styles.petBreed}>No pets added yet.</Text>
             )}
+            
+            <TouchableOpacity 
+              style={[styles.saveBtn]} 
+              onPress={handleBookingHistory}
+            >
+              <Text style={styles.btnText}>
+                View Booking History
+              </Text>
+            </TouchableOpacity>
 
             <TouchableOpacity style={styles.logoutBtn} onPress={initiateLogout}>
               <Text style={styles.btnText}>Log Out</Text>

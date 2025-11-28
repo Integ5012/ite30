@@ -6,8 +6,11 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import React, { useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserProfile, getAppointments, getVetClinics } from '../utils/api';
+import Constants from 'expo-constants';
 
 export default function Home() {
+  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
+  const host = hostURI.replace('exp://', '').split(':')[0];
   const navigation = useNavigation();
   const [user, setUser] = useState(null);
   const [appointments, setAppointments] = useState([]);
@@ -120,7 +123,7 @@ export default function Home() {
                 <FontAwesome name="stethoscope" size={34} color="black" />
                 <View>
                   <Text style={styles.bookingTitle}>{upcomingBooking.cname || "Clinic Visit"}</Text>
-                  <Text style={styles.bookingSubTitle}>{upcomingBooking.pname || "Your Pet"}</Text>
+                  <Text style={styles.bookingSubTitle}>For: {upcomingBooking.pname || "Your Pet"}</Text>
                 </View>
               </View>
               <View style={styles.upcomingBookingsLower}>
@@ -128,9 +131,18 @@ export default function Home() {
                 <Text style={styles.bookingDateText}>
                   {formatBookingDate(upcomingBooking.aptmtDateAndTime)}
                 </Text>
-                <TouchableOpacity style={styles.detailsBtn}>
-                  <Text style={styles.detailsBtnText}>Details</Text>
-                </TouchableOpacity>
+                <View style={{
+                  backgroundColor: statusStyles[upcomingBooking.status]?.bg || '#FFF',
+                  borderColor: statusStyles[upcomingBooking.status]?.border || '#DDD',
+                  borderWidth: 1,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 20,
+                }}>
+                  <Text style={{ color: statusStyles[upcomingBooking.status]?.text || '#000', fontFamily: "LeagueSpartan-Regular" }}>
+                    {upcomingBooking.status.charAt(0).toUpperCase() + upcomingBooking.status.slice(1)}
+                  </Text>
+                </View>
               </View>
             </View>
           ) : (
@@ -144,7 +156,7 @@ export default function Home() {
             {clinics.map(clinic => (
               <TouchableOpacity key={clinic.clinicid} onPress={() => handleDetails(clinic)}>
                 <View style={styles.vetCardWrapper}>
-                  <ImageBackground style={styles.vetCard} source={require("../../assets/clinic1.jpg")}>
+                  <ImageBackground style={styles.vetCard} source={{ uri: `http://${host}:3000${clinic.imagePath}`}}>
                     <View style={styles.vetDetails}>
                       <Text style={styles.vetName}>{clinic.cname}</Text>
                       <Text style={styles.vetLocation}>{clinic.location}</Text>
@@ -160,7 +172,7 @@ export default function Home() {
             {clinics.map(clinic => (
               <TouchableOpacity key={clinic.clinicid} onPress={() => handleDetails(clinic)}>
                 <View style={styles.vetCardWrapperFull}>
-                  <ImageBackground style={styles.vetCardFull} source={require("../../assets/clinic2.jpg")}>
+                  <ImageBackground style={styles.vetCardFull} source={{ uri: `http://${host}:3000${clinic.imagePath}`}}>
                     <View style={styles.vetDetails}>
                       <Text style={styles.vetName}>{clinic.cname}</Text>
                       <Text style={styles.vetLocation}>{clinic.location}</Text>
@@ -176,6 +188,14 @@ export default function Home() {
     </View>
   );
 }
+
+const statusStyles = {
+  pending:    { bg: '#FFFBEB', border: '#F59E0B', text: '#92400E' },
+  accepted:   { bg: '#ECFDF5', border: '#10B981', text: '#065F46' },
+  declined:   { bg: '#FEF2F2', border: '#EF4444', text: '#991B1B' },
+  completed:  { bg: '#ECFDF5', border: '#059669', text: '#064E3B' },
+  cancelled:  { bg: '#F7F7F8', border: '#9CA3AF', text: '#374151' },
+};
 
 const styles = StyleSheet.create({
   scrollView: { 
