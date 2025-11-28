@@ -3,20 +3,80 @@ const mysql = require('mysql2');
 const cors = require('cors');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 require('dotenv').config();
-const { createUploader } = require('./src/utils/upload.js');
-const uploadUserPic = createUploader("profilePic", "users");
-const uploadPetPic = createUploader("petPic", "pets");
-const uploadClinicPic = createUploader("clinicPic", "clinics");
 
 const app = express();
 
-const path = require('path');
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Create uploads directory if it doesn't exist
+const uploadsDir = path.join(__dirname, 'uploads');
+['users', 'pets', 'clinics'].forEach(folder => {
+  const folderPath = path.join(uploadsDir, folder);
+  if (!fs.existsSync(folderPath)) {
+    fs.mkdirSync(folderPath, { recursive: true });
+  }
+});
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    let folder = 'uploads';
+    if (file.fieldname === 'profilePic') {
+      folder = path.join(__dirname, 'uploads', 'users');
+    } else if (file.fieldname === 'petPic') {
+      folder = path.join(__dirname, 'uploads', 'pets');
+    } else if (file.fieldname === 'clinicPic') {
+      folder = path.join(__dirname, 'uploads', 'clinics');
+    }
+    
+    // Create folder if it doesn't exist
+    if (!fs.existsSync(folder)) {
+      fs.mkdirSync(folder, { recursive: true });
+    }
+    
+    cb(null, folder);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const prefix = file.fieldname === 'profilePic' ? 'profile' : 
+                   file.fieldname === 'petPic' ? 'pet' : 'clinic';
+    cb(null, prefix + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ 
+  storage: storage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /jpeg|jpg|png|gif/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+    
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed!'));
+    }
+  }
+});
 
 // Middleware
 app.use(cors());
 app.use(express.json());
+
+// Fix for React Native's malformed multipart content-type
+app.use((req, res, next) => {
+  if (req.headers['content-type'] && req.headers['content-type'].includes('multipart/formdata')) {
+    req.headers['content-type'] = req.headers['content-type'].replace('multipart/formdata', 'multipart/form-data');
+  }
+  next();
+});
+
+app.use('/uploads', express.static(uploadsDir)); // Serve uploaded files
 
 // MySQL Connection Pool
 const db = mysql.createPool({
@@ -60,12 +120,12 @@ const authenticateToken = (req, res, next) => {
 
 const isAdmin = async (req, res, next) => {
   try {
-    const [credentials] = await db.promise().query(
-      'SELECT * FROM user WHERE userid = ? AND role = ?',
+    const [users] = await db.promise().query(
+      'SELECT role FROM user WHERE userid = ? AND role = ?',
       [req.user.userId, 'admin']
     );
 
-    if (credentials.length === 0) {
+    if (users.length === 0) {
       return res.status(403).json({ success: false, message: 'Admin access required' });
     }
     next();
@@ -79,6 +139,11 @@ const isAdmin = async (req, res, next) => {
 
 const getNextUserId = async () => {
   const [result] = await db.promise().query('SELECT MAX(userid) as maxId FROM user');
+  return (result[0].maxId || 0) + 1;
+};
+
+const getNextClinicId = async () => {
+  const [result] = await db.promise().query('SELECT MAX(clinicid) as maxId FROM vetclinic');
   return (result[0].maxId || 0) + 1;
 };
 
@@ -118,7 +183,7 @@ app.post('/api/register', async (req, res) => {
   }
 
   try {
-    // Check existing email and phone
+    // Check existing email
     const [existingEmail] = await db.promise().query(
       'SELECT * FROM user WHERE email = ?',
       [email]
@@ -131,6 +196,7 @@ app.post('/api/register', async (req, res) => {
       });
     }
 
+    // Check existing phone
     const [existingPhone] = await db.promise().query(
       'SELECT * FROM user WHERE phoneNum = ?',
       [phoneNum]
@@ -149,18 +215,11 @@ app.post('/api/register', async (req, res) => {
     await db.promise().query('START TRANSACTION');
 
     try {
-      // Create user record
-      await db.promise().query(
-        'INSERT INTO user (userid, fname, lname, phoneNum) VALUES (?, ?, ?, ?)',
-        [userid, firstName, lastName, phoneNum]
-      );
-
-      // Handle different registration types
       if (role === 'client') {
         // Regular client registration
         await db.promise().query(
-          'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
-          [email, hashedPassword, userid, 'client']
+          'INSERT INTO user (userid, fname, lname, email, password, phoneNum, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [userid, firstName, lastName, email, hashedPassword, phoneNum, 'client']
         );
 
         await db.promise().query('COMMIT');
@@ -188,8 +247,8 @@ app.post('/api/register', async (req, res) => {
       } else if (role === 'admin' && clinicid) {
         // Admin joining existing clinic - needs approval
         await db.promise().query(
-          'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
-          [email, hashedPassword, userid, 'admin']
+          'INSERT INTO user (userid, fname, lname, email, password, phoneNum, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [userid, firstName, lastName, email, hashedPassword, phoneNum, 'admin']
         );
 
         // Create pending admin request
@@ -207,24 +266,48 @@ app.post('/api/register', async (req, res) => {
         });
 
       } else if (role === 'admin' && newClinic) {
-        // New clinic owner - needs approval
+        // New clinic owner - auto-approved for MVP
+        const newClinicId = await getNextClinicId();
+
+        // Create clinic
         await db.promise().query(
-          'INSERT INTO credentials (email, password, userid, role) VALUES (?, ?, ?, ?)',
-          [email, hashedPassword, userid, 'admin']
+          'INSERT INTO vetclinic (clinicid, cname, location) VALUES (?, ?, ?)',
+          [newClinicId, newClinic.name, newClinic.location]
         );
 
-        // Create clinic registration request
+        // Create admin user with clinic
         await db.promise().query(
-          'INSERT INTO clinic_registration_request (userid, clinic_name, clinic_location, clinic_phone, status) VALUES (?, ?, ?, ?, ?)',
-          [userid, newClinic.name, newClinic.location, newClinic.phone || null, 'pending']
+          'INSERT INTO user (userid, fname, lname, email, password, phoneNum, role, clinicid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [userid, firstName, lastName, email, hashedPassword, phoneNum, 'admin', newClinicId]
+        );
+
+        // Create clinic_admin record as owner
+        await db.promise().query(
+          'INSERT INTO clinic_admin (userid, clinicid, status, is_owner) VALUES (?, ?, ?, ?)',
+          [userid, newClinicId, 'approved', 1]
         );
 
         await db.promise().query('COMMIT');
 
+        const token = jwt.sign(
+          { userId: userid, email: email, role: 'admin', clinicid: newClinicId },
+          process.env.JWT_SECRET,
+          { expiresIn: '7d' }
+        );
+
         return res.status(201).json({
           success: true,
-          message: 'Clinic registration submitted for approval',
-          requiresApproval: true
+          message: 'Clinic and admin account created successfully',
+          token: token,
+          user: {
+            userid: userid,
+            firstName: firstName,
+            lastName: lastName,
+            email: email,
+            phoneNum: phoneNum,
+            role: 'admin',
+            clinicid: newClinicId
+          }
         });
 
       } else {
@@ -256,20 +339,20 @@ app.post('/api/login', async (req, res) => {
   }
 
   try {
-    const [credentials] = await db.promise().query(
+    const [users] = await db.promise().query(
       'SELECT * FROM user WHERE email = ?',
       [email]
     );
 
-    if (credentials.length === 0) {
+    if (users.length === 0) {
       return res.status(401).json({ 
         success: false, 
         message: 'Invalid email or password' 
       });
     }
 
-    const cred = credentials[0];
-    const isPasswordValid = await bcrypt.compare(password, cred.password);
+    const user = users[0];
+    const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
       return res.status(401).json({ 
@@ -278,30 +361,26 @@ app.post('/api/login', async (req, res) => {
       });
     }
 
-    // Check if admin has pending approval
-    if (cred.role === 'admin' && !cred.clinicid) {
-      return res.status(403).json({
-        success: false,
-        message: 'Your admin account is pending approval. Please wait for clinic admin approval.'
-      });
+    // Check if admin has pending approval - check clinic_admin table instead
+    if (user.role === 'admin') {
+      const [adminStatus] = await db.promise().query(
+        'SELECT status, clinicid FROM clinic_admin WHERE userid = ? AND status = "approved" LIMIT 1',
+        [user.userid]
+      );
+
+      if (adminStatus.length === 0) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your admin account is pending approval. Please wait for clinic admin approval.'
+        });
+      }
+
+      // Use clinicid from clinic_admin table
+      user.clinicid = adminStatus[0].clinicid;
     }
-
-    const [users] = await db.promise().query(
-      'SELECT * FROM user WHERE userid = ?',
-      [cred.userid]
-    );
-
-    if (users.length === 0) {
-      return res.status(401).json({ 
-        success: false, 
-        message: 'User not found' 
-      });
-    }
-
-    const user = users[0];
 
     const token = jwt.sign(
-      { userId: user.userid, email: email, role: cred.role || 'client', clinicid: cred.clinicid },
+      { userId: user.userid, email: email, role: user.role || 'client', clinicid: user.clinicid },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -314,10 +393,10 @@ app.post('/api/login', async (req, res) => {
         userid: user.userid,
         firstName: user.fname,
         lastName: user.lname,
-        email: email,
+        email: user.email,
         phoneNum: user.phoneNum,
-        role: cred.role || 'client',
-        clinicid: cred.clinicid
+        role: user.role || 'client',
+        clinicid: user.clinicid
       }
     });
 
@@ -350,11 +429,6 @@ app.get('/api/user/:id', async (req, res) => {
 
     const user = users[0];
 
-    const [credentials] = await db.promise().query(
-      'SELECT email, role FROM user WHERE userid = ?',
-      [userId]
-    );
-
     const [pets] = await db.promise().query(
       'SELECT * FROM pet WHERE userid = ?',
       [userId]
@@ -366,10 +440,10 @@ app.get('/api/user/:id', async (req, res) => {
         userid: user.userid,
         firstName: user.fname,
         lastName: user.lname,
-        email: credentials.length > 0 ? credentials[0].email : '',
+        email: user.email,
         phoneNum: user.phoneNum,
-        role: credentials.length > 0 ? credentials[0].role : 'client',
-        imagePath: user.imagePath
+        role: user.role || 'client',
+        clinicid: user.clinicid
       },
       pets: pets
     });
@@ -383,23 +457,30 @@ app.get('/api/user/:id', async (req, res) => {
   }
 });
 
-app.put('/api/user/:id', uploadUserPic, async (req, res) => {
+app.put('/api/user/:id', upload.single('profilePic'), async (req, res) => {
+  const userId = req.params.id;
+  const { firstName, lastName, phoneNum } = req.body;
+
   try {
-    const userId = req.params.id;
-    const { firstName, lastName, phoneNum } = req.body;
+    let imagePath = null;
 
-    // Check if required fields are present
-    if (!firstName || !lastName || !phoneNum) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'First name, last name, and phone number are required' 
-      });
-    }
+    if (req.file) {
+      // Use relative path from uploads folder
+      imagePath = '/uploads/users/' + req.file.filename;
 
-    const imagePath = req.file ? `/uploads/users/${req.file.filename}` : null;
+      // Delete old profile picture
+      const [oldUser] = await db.promise().query(
+        'SELECT imagePath FROM user WHERE userid = ?',
+        [userId]
+      );
 
-    // If no new image, keep existing imagePath
-    if (imagePath) {
+      if (oldUser.length > 0 && oldUser[0].imagePath) {
+        const oldImagePath = path.join(__dirname, oldUser[0].imagePath);
+        if (fs.existsSync(oldImagePath)) {
+          fs.unlinkSync(oldImagePath);
+        }
+      }
+
       await db.promise().query(
         'UPDATE user SET fname = ?, lname = ?, phoneNum = ?, imagePath = ? WHERE userid = ?',
         [firstName, lastName, phoneNum, imagePath, userId]
@@ -411,24 +492,14 @@ app.put('/api/user/:id', uploadUserPic, async (req, res) => {
       );
     }
 
-    // Get the updated user data to return the current imagePath
-    const [updatedUser] = await db.promise().query(
-      'SELECT imagePath FROM user WHERE userid = ?',
-      [userId]
-    );
-
-    return res.json({
-      success: true,
+    res.json({ 
+      success: true, 
       message: 'Profile updated successfully',
-      imagePath: updatedUser[0].imagePath
+      imagePath: imagePath 
     });
-
   } catch (error) {
     console.error('Update user error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Server error updating profile'
-    });
+    res.status(500).json({ success: false, message: 'Server error updating profile' });
   }
 });
 
@@ -442,22 +513,24 @@ app.get('/api/vetclinics', async (req, res) => {
   }
 });
 
-// FIXED: Get services for a specific clinic using clinic_service junction table
-app.get('/api/clinic/:id/services', async (req, res) => {
-  const clinicId = req.params.id;
+// Get services for a specific clinic (CORRECTED)
+app.get('/api/clinic/:clinicId/services', async (req, res) => {
+  const clinicId = req.params.clinicId;
+
   try {
     const [services] = await db.promise().query(
       `SELECT s.serviceid, s.serviceName, s.description as serviceDesc
-       FROM service s
-       INNER JOIN clinic_service cs ON s.serviceid = cs.serviceid
-       WHERE cs.clinicid = ?`,
+       FROM clinic_service cs
+       INNER JOIN service s ON cs.serviceid = s.serviceid
+       WHERE cs.clinicid = ?
+       ORDER BY s.serviceName`,
       [clinicId]
     );
 
-    res.json({ success: true, services: services });
+    res.json({ success: true, services });
   } catch (error) {
     console.error('Get clinic services error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });
 
@@ -483,35 +556,18 @@ app.get('/api/appointments/:userid', async (req, res) => {
   }
 });
 
-// FIXED: Create appointment - lookup serviceid from clinic_service junction table
 app.post('/api/appointments', async (req, res) => {
-  const { userid, clinicid, petid, aptmtDateAndTime, service } = req.body;
-
-  if (!userid || !clinicid || !petid || !aptmtDateAndTime || !service) {
-    return res.status(400).json({ 
-      success: false, 
-      message: 'All fields are required' 
-    });
-  }
-
   try {
-    // Find serviceid from service name AND check if it's offered by this clinic
-    const [services] = await db.promise().query(
-      `SELECT s.serviceid 
-       FROM service s
-       INNER JOIN clinic_service cs ON s.serviceid = cs.serviceid
-       WHERE s.serviceName = ? AND cs.clinicid = ?`,
-      [service, clinicid]
-    );
+    const { userid, clinicid, petid, aptmtDateAndTime, serviceid } = req.body;
 
-    if (services.length === 0) {
+    console.log('Received appointment data:', { userid, clinicid, petid, aptmtDateAndTime, serviceid });
+
+    if (!userid || !clinicid || !petid || !aptmtDateAndTime || !serviceid) {
       return res.status(400).json({ 
         success: false, 
-        message: 'Service not found for this clinic' 
+        message: 'All fields are required' 
       });
     }
-
-    const serviceid = services[0].serviceid;
 
     const [result] = await db.promise().query('SELECT MAX(aptmtid) as maxId FROM appointment');
     const aptmtid = (result[0].maxId || 0) + 1;
@@ -529,77 +585,32 @@ app.post('/api/appointments', async (req, res) => {
 
   } catch (error) {
     console.error('Create appointment error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Server error creating appointment' 
-    });
-  }
-});
-
-app.post('/api/feedback', async (req, res) => {
-  const { userId, rating, comment } = req.body;
-
-  if (!userId || !rating || rating < 1 || rating > 5) {
-    return res.status(400).json({ success: false, message: 'Invalid input' });
-  }
-
-  try {
-    await db.promise().query(
-      'INSERT INTO feedback (rating, comment, userid) VALUES (?, ?, ?)',
-      [rating, comment, userId || null]
-    );
-    res.json({ success: true });
-  } catch (err) {
-    console.error('Feedback insertion error:', err);
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-});
-
-app.post('/api/pets', async (req, res) => {
-  uploadPetPic(req, res, async (err) => {
-    if (err) {
-      console.error("Image upload error:", err);
-      return res.status(500).json({ success: false, message: "Image upload failed" });
-    }
-
-    const { userid, pname, species, breed, birthdate } = req.body;
-
-    if (!userid || !pname || !species || !breed || !birthdate) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'All fields are required' 
-      });
-    }
-    const imagePath = req.file ? `/uploads/pets/${req.file.filename}` : req.body.imagePath;
-    try {
-      const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
-      const petid = (result[0].maxId || 0) + 1;
-
-      await db.promise().query(
-        'INSERT INTO pet (petid, pname, species, breed, birthdate, userid) VALUES (?, ?, ?, ?, ?, ?)',
-        [petid, pname, species, breed, birthdate, userid]
-      );
-
-      res.status(201).json({
-          success: true,
-          message: 'Pet added successfully',
-          pet: {
-            petid: petid,
-            pname: pname,
-            species: species,
-            breed: breed,
-            birthdate: birthdate,
-            imagePath: imagePath,
-          }
-        });
-    } catch (error) {
-      console.error('Add pet error:', error);
+    if (!res.headersSent) {
       res.status(500).json({ 
         success: false, 
-        message: 'Server error adding pet' 
+        message: 'Server error creating appointment',
+        error: error.message 
       });
     }
-  });
+  }
+});
+
+// Global error handler for multer
+app.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
+    console.error('Multer error:', error);
+    return res.status(400).json({
+      success: false,
+      message: 'File upload error: ' + error.message
+    });
+  } else if (error) {
+    console.error('Other error:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Unknown error occurred'
+    });
+  }
+  next();
 });
 
 // ==================== ADMIN ROUTES ====================
@@ -613,14 +624,12 @@ app.get('/api/admin/appointments', authenticateToken, isAdmin, async (req, res) 
              v.cname, v.location, 
              p.pname, p.breed, p.species,
              s.serviceName,
-             u.fname, u.lname, u.phoneNum,
-             c.email
+             u.fname, u.lname, u.phoneNum, u.email
       FROM appointment a
       LEFT JOIN vetclinic v ON a.clinicid = v.clinicid
       LEFT JOIN pet p ON a.petid = p.petid
       LEFT JOIN service s ON a.serviceid = s.serviceid
       LEFT JOIN user u ON a.userid = u.userid
-      LEFT JOIN credentials c ON u.userid = c.userid
     `;
 
     const params = [];
@@ -668,62 +677,65 @@ app.put('/api/admin/appointments/:id/status', authenticateToken, isAdmin, async 
   }
 });
 
-// FIXED: Create service and link to clinic via clinic_service table
-app.post('/api/admin/services', authenticateToken, isAdmin, async (req, res) => {
-  const { serviceName, serviceDesc, clinicid } = req.body;
+// Get all available services (for admin to select from)
+app.get('/api/admin/available-services', authenticateToken, isAdmin, async (req, res) => {
+  const { clinicid } = req.query;
 
-  if (!serviceName || !clinicid) {
+  try {
+    // Get all services that are NOT yet added to this clinic
+    const [services] = await db.promise().query(
+      `SELECT s.serviceid, s.serviceName, s.description
+       FROM service s
+       WHERE s.serviceid NOT IN (
+         SELECT serviceid FROM clinic_service WHERE clinicid = ?
+       )
+       ORDER BY s.serviceName`,
+      [clinicid]
+    );
+
+    res.json({ success: true, services });
+  } catch (error) {
+    console.error('Get available services error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// Add existing service to clinic (admins can only select from existing services)
+app.post('/api/admin/services', authenticateToken, isAdmin, async (req, res) => {
+  const { serviceid, clinicid } = req.body;
+
+  if (!serviceid || !clinicid) {
     return res.status(400).json({ 
       success: false, 
-      message: 'Service name and clinic ID are required' 
+      message: 'Service ID and clinic ID are required' 
     });
   }
 
   try {
-    await db.promise().query('START TRANSACTION');
-
-    // Check if service already exists
-    const [existingServices] = await db.promise().query(
-      'SELECT serviceid FROM service WHERE serviceName = ?',
-      [serviceName]
+    // Check if service exists
+    const [service] = await db.promise().query(
+      'SELECT serviceid, serviceName, description FROM service WHERE serviceid = ?',
+      [serviceid]
     );
 
-    let serviceid;
+    if (service.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service not found'
+      });
+    }
 
-    if (existingServices.length > 0) {
-      // Service exists, just link it to the clinic
-      serviceid = existingServices[0].serviceid;
-      
-      // Check if already linked
-      const [existingLink] = await db.promise().query(
-        'SELECT * FROM clinic_service WHERE clinicid = ? AND serviceid = ?',
-        [clinicid, serviceid]
-      );
+    // Check if already linked
+    const [existing] = await db.promise().query(
+      'SELECT id FROM clinic_service WHERE clinicid = ? AND serviceid = ?',
+      [clinicid, serviceid]
+    );
 
-      if (existingLink.length > 0) {
-        await db.promise().query('ROLLBACK');
-        return res.status(400).json({
-          success: false,
-          message: 'This service is already offered by this clinic'
-        });
-      }
-
-      // Update description if provided
-      if (serviceDesc) {
-        await db.promise().query(
-          'UPDATE service SET description = ? WHERE serviceid = ?',
-          [serviceDesc, serviceid]
-        );
-      }
-    } else {
-      // Create new service
-      const [result] = await db.promise().query('SELECT MAX(serviceid) as maxId FROM service');
-      serviceid = (result[0].maxId || 0) + 1;
-
-      await db.promise().query(
-        'INSERT INTO service (serviceid, serviceName, description) VALUES (?, ?, ?)',
-        [serviceid, serviceName, serviceDesc]
-      );
+    if (existing.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'This service is already added to your clinic'
+      });
     }
 
     // Link service to clinic
@@ -732,67 +744,50 @@ app.post('/api/admin/services', authenticateToken, isAdmin, async (req, res) => 
       [clinicid, serviceid]
     );
 
-    await db.promise().query('COMMIT');
-
     res.status(201).json({
       success: true,
-      message: 'Service created successfully',
+      message: 'Service added to clinic successfully',
       service: {
-        serviceid: serviceid,
-        serviceName: serviceName,
-        serviceDesc: serviceDesc
+        serviceid: service[0].serviceid,
+        serviceName: service[0].serviceName,
+        serviceDesc: service[0].description
       }
     });
   } catch (error) {
-    await db.promise().query('ROLLBACK');
-    console.error('Create service error:', error);
+    console.error('Add service to clinic error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-// FIXED: Update service (updates in service table, affects all clinics offering it)
-app.put('/api/admin/services/:id', authenticateToken, isAdmin, async (req, res) => {
-  const serviceid = req.params.id;
-  const { serviceName, serviceDesc } = req.body;
-
-  try {
-    await db.promise().query(
-      'UPDATE service SET serviceName = ?, description = ? WHERE serviceid = ?',
-      [serviceName, serviceDesc, serviceid]
-    );
-
-    res.json({ success: true, message: 'Service updated successfully' });
-  } catch (error) {
-    console.error('Update service error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-});
-
-// FIXED: Delete service (removes from clinic_service first, then service table)
+// Remove service from clinic (unlink only, don't delete the service)
 app.delete('/api/admin/services/:id', authenticateToken, isAdmin, async (req, res) => {
   const serviceid = req.params.id;
+  const { clinicid } = req.query;
+
+  if (!clinicid) {
+    return res.status(400).json({
+      success: false,
+      message: 'Clinic ID is required'
+    });
+  }
 
   try {
-    await db.promise().query('START TRANSACTION');
-
-    // Delete from clinic_service first (foreign key)
-    await db.promise().query(
-      'DELETE FROM clinic_service WHERE serviceid = ?',
-      [serviceid]
-    );
-    
-    // Then delete from service
-    await db.promise().query(
-      'DELETE FROM service WHERE serviceid = ?',
-      [serviceid]
+    // Only remove the link between clinic and service
+    const [result] = await db.promise().query(
+      'DELETE FROM clinic_service WHERE clinicid = ? AND serviceid = ?',
+      [clinicid, serviceid]
     );
 
-    await db.promise().query('COMMIT');
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Service not found in your clinic'
+      });
+    }
 
-    res.json({ success: true, message: 'Service deleted successfully' });
+    res.json({ success: true, message: 'Service removed from clinic successfully' });
   } catch (error) {
-    await db.promise().query('ROLLBACK');
-    console.error('Delete service error:', error);
+    console.error('Remove service from clinic error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -876,12 +871,6 @@ app.get('/api/admin/stats', authenticateToken, isAdmin, async (req, res) => {
   }
 });
 
-// Start server
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
-
 // ==================== ADMIN CLINIC MANAGEMENT ROUTES ====================
 
 // Get pending admin requests for a clinic (for approval)
@@ -890,10 +879,9 @@ app.get('/api/admin/clinic/:clinicid/pending-admins', authenticateToken, isAdmin
 
   try {
     const [requests] = await db.promise().query(
-      `SELECT ca.*, u.fname, u.lname, u.phoneNum, c.email
+      `SELECT ca.*, u.fname, u.lname, u.phoneNum, u.email
        FROM clinic_admin ca
        JOIN user u ON ca.userid = u.userid
-       JOIN credentials c ON u.userid = c.userid
        WHERE ca.clinicid = ? AND ca.status = 'pending'
        ORDER BY ca.requested_at DESC`,
       [clinicid]
@@ -933,9 +921,9 @@ app.put('/api/admin/clinic-admin-request/:id', authenticateToken, isAdmin, async
       );
 
       if (request.length > 0) {
-        // Update credentials to link admin to clinic
+        // Update user to link admin to clinic
         await db.promise().query(
-          'UPDATE credentials SET clinicid = ? WHERE userid = ?',
+          'UPDATE user SET clinicid = ? WHERE userid = ?',
           [request[0].clinicid, request[0].userid]
         );
       }
@@ -954,6 +942,8 @@ app.put('/api/admin/clinic-admin-request/:id', authenticateToken, isAdmin, async
   }
 });
 
-// REMOVE these routes - no longer needed:
-// - GET /api/admin/pending-clinic-registrations
-// - PUT /api/admin/clinic-registration/:id
+// Start server
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+});
