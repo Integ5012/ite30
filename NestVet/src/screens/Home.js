@@ -6,8 +6,11 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import React, { useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserProfile, getAppointments, getVetClinics } from '../utils/api';
+import Constants from 'expo-constants';
 
 export default function Home() {
+  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
+  const host = hostURI.replace('exp://', '').split(':')[0];
   const navigation = useNavigation();
   const [user, setUser] = useState(null);
   const [appointments, setAppointments] = useState([]);
@@ -144,7 +147,7 @@ export default function Home() {
             {clinics.map(clinic => (
               <TouchableOpacity key={clinic.clinicid} onPress={() => handleDetails(clinic)}>
                 <View style={styles.vetCardWrapper}>
-                  <ImageBackground style={styles.vetCard} source={require("../../assets/clinic1.jpg")}>
+                  <ImageBackground style={styles.vetCard} source={{ uri: `http://${host}:3000${clinic.imagePath}`}}>
                     <View style={styles.vetDetails}>
                       <Text style={styles.vetName}>{clinic.cname}</Text>
                       <Text style={styles.vetLocation}>{clinic.location}</Text>
@@ -160,7 +163,7 @@ export default function Home() {
             {clinics.map(clinic => (
               <TouchableOpacity key={clinic.clinicid} onPress={() => handleDetails(clinic)}>
                 <View style={styles.vetCardWrapperFull}>
-                  <ImageBackground style={styles.vetCardFull} source={require("../../assets/clinic2.jpg")}>
+                  <ImageBackground style={styles.vetCardFull} source={{ uri: `http://${host}:3000${clinic.imagePath}`}}>
                     <View style={styles.vetDetails}>
                       <Text style={styles.vetName}>{clinic.cname}</Text>
                       <Text style={styles.vetLocation}>{clinic.location}</Text>

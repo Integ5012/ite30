@@ -12,6 +12,7 @@ import VetDetails from '../screens/VetDetails';
 import BookingScreen from '../screens/BookingScreen';
 import AddPetScreen from '../screens/AddPetScreen';
 import AIChatScreen from '../screens/AIChatScreen';
+import BookingHistory from '../screens/BookingHistory';
 
 const Tab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
@@ -24,6 +25,7 @@ function HomeStackScreen() {
       <HomeStack.Screen name="BookingScreen" component={BookingScreen} options={{ unmountOnBlur: false }} />
       <HomeStack.Screen name="AddPet" component={AddPetScreen} options={{ unmountOnBlur: false }} />
       <HomeStack.Screen name="AIChat" component={AIChatScreen} options={{ unmountOnBlur: false }} />
+      <HomeStack.Screen name="BookingHistory" component={BookingHistory} options={{ unmountOnBlur: false }} />
     </HomeStack.Navigator>
   );
 }
