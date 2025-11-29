@@ -25,8 +25,15 @@ if (debuggerHost) {
   host = debuggerHost.split(':')[0];
 }
 
-const API_URL = getApiUrl(); // USE THE HELPER FUNCTION
+// ADD THIS EXPORT FUNCTION
+export const getHost = () => {
+  return host;
+};
+
+const API_URL = getApiUrl();
 console.log('Connecting to API at:', API_URL);
+
+// ... rest of your API functions
   // ==================== API FUNCTIONS ====================
 
   // Login
