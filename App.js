@@ -1,18 +1,17 @@
-import { useFonts } from "expo-font";
-import { NavigationContainer } from '@react-navigation/native';
-import AppNavigator from './src/navigation/AppNavigator';
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
-    "LeagueSpartan-Regular": require("./assets/fonts/LeagueSpartan-Regular.ttf"),
-    "LeagueSpartan-SemiBold": require("./assets/fonts/LeagueSpartan-SemiBold.ttf"),
-  });
   return (
-    <SafeAreaProvider>
-      <NavigationContainer>
-        <AppNavigator />
-      </NavigationContainer>
-    </SafeAreaProvider>
+    <View style={styles.container}>
+      <Text style={styles.text}>Hello! App is working!</Text>
+      <Text style={styles.small}>If you see this, the app loads correctly.</Text>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' },
+  text: { fontSize: 24, fontWeight: 'bold' },
+  small: { fontSize: 14, marginTop: 10, color: '#666' },
+});
