@@ -57,7 +57,7 @@ export default function AdminTabNavigator() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "14%", // ← USE DYNAMIC HEIGHT
+          height: Platform.OS === 'ios' ? 75 : 60, // Changed from "10%"
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',

@@ -18,14 +18,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getUserProfile, updateUserProfile, submitFeedback } from '../utils/api';
+import { getUserProfile, updateUserProfile, submitFeedback, getHost } from '../utils/api';
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import Constants from 'expo-constants';
 
 export default function Profile(){
-  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
-  const host = hostURI.replace('exp://', '').split(':')[0];
+  const host = getHost();
   const [imageCacheBuster, setImageCacheBuster] = useState(Date.now());
   const navigation = useNavigation();
 

@@ -40,7 +40,7 @@ export default function TabNavigator() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "10%",
+          height: Platform.OS === 'ios' ? 75 : 60, // Changed from "10%"
           backgroundColor: '#FFF',
           borderTopWidth: 0,
           shadowColor: '#000',

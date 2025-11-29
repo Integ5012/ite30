@@ -4,12 +4,11 @@ import { Ionicons, FontAwesome } from "@expo/vector-icons";
 import Constants from 'expo-constants';
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import React, { useState, useCallback } from 'react';
-import { getUserProfile, getAppointments, getVetClinics } from '../utils/api';
+import { getUserProfile, getAppointments, getVetClinics, getHost } from '../utils/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function BookingHistory() {
-  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
-  const host = hostURI.replace('exp://', '').split(':')[0];
+  const host = getHost();
   const navigation = useNavigation();
 
   const [user, setUser] = useState(null);

@@ -5,12 +5,11 @@ import { FontAwesome, Entypo, Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import React, { useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getUserProfile, getAppointments, getVetClinics } from '../utils/api';
+import { getUserProfile, getAppointments, getVetClinics, getHost } from '../utils/api';
 import Constants from 'expo-constants';
 
 export default function Home() {
-  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
-  const host = hostURI.replace('exp://', '').split(':')[0];
+  const host = getHost();
   const navigation = useNavigation();
   const [user, setUser] = useState(null);
   const [appointments, setAppointments] = useState([]);

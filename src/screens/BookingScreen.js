@@ -7,7 +7,7 @@ import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/nativ
 import DateTimePicker from "@react-native-community/datetimepicker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 // FIX: Import all required API functions
-import { getUserProfile, createAppointment, getClinicServices } from "../utils/api"; 
+import { getUserProfile, createAppointment, getClinicServices, getHost } from "../utils/api";
 
 export default function BookingScreen(){
   const navigation = useNavigation();
@@ -179,7 +179,7 @@ export default function BookingScreen(){
               <Image 
                 resizeMode="stretch" 
                 style={styles.petImage} 
-                source={{ uri: `http://LAPTOP-HVKS1OKR.local:3000${pet.imagePath}`}} // NOTE: Image is still hard-coded
+                source={{ uri: `http://${getHost()}:3000${pet.imagePath}`}}
               />
               <View>
                 <Text style={styles.petName}>{pet.pname}</Text>

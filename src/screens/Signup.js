@@ -5,10 +5,11 @@ import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import { getApiUrl } from '../utils/api';
 
 const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
 const host = hostURI.replace('exp://', '').split(':')[0];
-const API_URL = `http://${host}:3000/api`;
+const API_URL = getApiUrl(); // Use the existing function
 
 export default function Signup() {
   const navigation = useNavigation();

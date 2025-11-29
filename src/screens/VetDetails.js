@@ -4,11 +4,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 import {useCallback, useState } from "react"; // Import React
 import Constants from 'expo-constants';
-import { getClinicServices } from "../utils/api";
+import { getClinicServices, getHost } from "../utils/api";
 
 export default function VetDetails(){
-  const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
-  const host = hostURI.replace('exp://', '').split(':')[0];
+  const host = getHost();
   const navigation = useNavigation();
   const route = useRoute();
   const [services, setServices] = useState([]);
