@@ -15,9 +15,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
-const hostURI = Constants.linkingUri || Constants.manifest?.debuggerHost;
-const host = hostURI.replace('exp://', '').split(':')[0];
-const API_URL = `http://${host}:3000/api`;
+import { getApiUrl } from '../../utils/api';
+const API_URL = getApiUrl();
 
 export default function ManageAppointments() {
   const navigation = useNavigation();
