@@ -1,7 +1,7 @@
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const path = require('path');
@@ -77,6 +77,15 @@ app.use((req, res, next) => {
 });
 
 app.use('/uploads', express.static(uploadsDir)); // Serve uploaded files
+
+// Azure / load balancer health — avoids blank errors while debugging deploy
+app.get('/', (req, res) => {
+  res.type('text/plain').send('NestVet API is running');
+});
+
+app.get('/health', (req, res) => {
+  res.json({ ok: true, service: 'nestvet-api' });
+});
 
 // MySQL Connection Pool
 const db = mysql.createPool({
@@ -1180,8 +1189,9 @@ app.put('/api/admin/clinic-admin-request/:id', authenticateToken, isAdmin, async
   }
 });
 
-// Start server
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+// Start server (bind all interfaces — required on Azure App Service Linux)
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+app.listen(PORT, HOST, () => {
+  console.log(`🚀 Server running on http://${HOST}:${PORT}`);
 });
