@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
+import { sendChatMessage } from '../utils/api';
 
 export default function AIChatScreen() {
   const navigation = useNavigation();
@@ -69,71 +69,25 @@ export default function AIChatScreen() {
     setLoading(true);
 
     try {
-      // Get OpenRouter API key from app.json
-      const apiKey = Constants.expoConfig?.extra?.openRouterApiKey;
-      
-      if (!apiKey) {
-        throw new Error('OpenRouter API key not configured in app.json');
-      }
-
-      // Call OpenRouter API
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
-          'HTTP-Referer': 'https://nestvet.app', // Optional: Your app's URL
-          'X-Title': 'NestVet' // Optional: Your app's name
-        },
-        body: JSON.stringify({
-          model: 'tngtech/deepseek-r1t2-chimera:free', // Free model - you can change this
-          messages: [
-            {
-              role: 'system',
-              content: `You are a helpful pet care assistant for a veterinary appointment app called NestVet. 
-              The user's name is ${userName}. Provide friendly, informative advice about pet health, 
-              veterinary care, and general pet wellness. Keep responses concise and helpful.`
-            },
-            // Include last 5 messages for context
-            ...messages.slice(-5).map(msg => ({
-              role: msg.sender === 'user' ? 'user' : 'assistant',
-              content: msg.text
-            })),
-            {
-              role: 'user',
-              content: userMessage.text
-            }
-          ],
-          temperature: 0.7,
-          max_tokens: 500
-        })
+      const data = await sendChatMessage({
+        message: userMessage.text,
+        conversation: messages,
+        userName
       });
 
-      console.log('Response status:', response.status);
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error('OpenRouter error:', errorData);
-        throw new Error(errorData.error?.message || 'API request failed');
-      }
-
-      const data = await response.json();
-      console.log('Response data:', JSON.stringify(data, null, 2));
-
-      if (data.choices && data.choices[0]?.message?.content) {
+      if (data.success && data.message) {
         const aiMessage = {
           id: Date.now() + 1,
-          text: data.choices[0].message.content,
+          text: data.message,
           sender: 'ai',
           timestamp: new Date()
         };
         setMessages(prev => [...prev, aiMessage]);
       } else {
-        throw new Error('Invalid response format from OpenRouter');
+        throw new Error(data.message || 'Invalid chat response');
       }
     } catch (error) {
-      console.error('OpenRouter API error:', error);
-      console.error('Error message:', error.message);
+      console.error('Chat API error:', error);
       
       Alert.alert(
         'Error',
@@ -172,7 +126,7 @@ export default function AIChatScreen() {
         </TouchableOpacity>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>AI Pet Assistant</Text>
-          <Text style={styles.headerSubtitle}>Powered by OpenRouter</Text>
+          <Text style={styles.headerSubtitle}>Powered by NestVet AI</Text>
         </View>
       </View>
 

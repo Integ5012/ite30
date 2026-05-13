@@ -147,6 +147,21 @@ const getNextClinicId = async () => {
   return (result[0].maxId || 0) + 1;
 };
 
+const getNextPetId = async () => {
+  const [result] = await db.promise().query('SELECT MAX(petid) as maxId FROM pet');
+  return (result[0].maxId || 0) + 1;
+};
+
+const getNextHomeVisitId = async () => {
+  const [result] = await db.promise().query('SELECT MAX(visitid) as maxId FROM home_visit');
+  return (result[0].maxId || 0) + 1;
+};
+
+const getNextRecordId = async () => {
+  const [result] = await db.promise().query('SELECT MAX(recordid) as maxId FROM pet_health_record');
+  return (result[0].maxId || 0) + 1;
+};
+
 // ==================== AUTH ROUTES ====================
 
 app.post('/api/register', async (req, res) => {
@@ -513,6 +528,52 @@ app.get('/api/vetclinics', async (req, res) => {
   }
 });
 
+app.get('/api/services', async (req, res) => {
+  try {
+    const [services] = await db.promise().query(
+      'SELECT serviceid, serviceName, description FROM service ORDER BY serviceName'
+    );
+    res.json({ success: true, services });
+  } catch (error) {
+    console.error('Get services error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+app.post('/api/pets', upload.single('petPic'), async (req, res) => {
+  const { userid, pname, species, breed, birthdate } = req.body;
+
+  if (!userid || !pname || !species || !breed || !birthdate) {
+    return res.status(400).json({
+      success: false,
+      message: 'All pet fields are required'
+    });
+  }
+
+  try {
+    const petid = await getNextPetId();
+    const imagePath = req.file ? `/uploads/pets/${req.file.filename}` : null;
+
+    await db.promise().query(
+      `INSERT INTO pet (petid, pname, species, breed, birthdate, userid, imagePath)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [petid, pname, species, breed, birthdate, userid, imagePath]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Pet added successfully',
+      pet: { petid, pname, species, breed, birthdate, userid, imagePath }
+    });
+  } catch (error) {
+    console.error('Add pet error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error adding pet'
+    });
+  }
+});
+
 // Get services for a specific clinic (CORRECTED)
 app.get('/api/clinic/:clinicId/services', async (req, res) => {
   const clinicId = req.params.clinicId;
@@ -592,6 +653,183 @@ app.post('/api/appointments', async (req, res) => {
         error: error.message 
       });
     }
+  }
+});
+
+app.post('/api/home-visits', async (req, res) => {
+  const { userid, petid, preferredDateTime, notes, address } = req.body;
+
+  if (!userid || !petid || !preferredDateTime || !address) {
+    return res.status(400).json({
+      success: false,
+      message: 'User, pet, preferred date/time, and address are required'
+    });
+  }
+
+  try {
+    const visitid = await getNextHomeVisitId();
+    await db.promise().query(
+      `INSERT INTO home_visit
+      (visitid, userid, petid, preferredDateTime, notes, address, status, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', NOW())`,
+      [visitid, userid, petid, preferredDateTime, notes || null, address]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Home visit request submitted',
+      visitid
+    });
+  } catch (error) {
+    console.error('Create home visit error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error creating home visit'
+    });
+  }
+});
+
+app.get('/api/home-visits/:userid', async (req, res) => {
+  const userId = req.params.userid;
+
+  try {
+    const [visits] = await db.promise().query(
+      `SELECT hv.*, p.pname, p.species, p.breed
+       FROM home_visit hv
+       LEFT JOIN pet p ON hv.petid = p.petid
+       WHERE hv.userid = ?
+       ORDER BY hv.createdAt DESC`,
+      [userId]
+    );
+
+    res.json({ success: true, visits });
+  } catch (error) {
+    console.error('Get home visits error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error loading home visits'
+    });
+  }
+});
+
+app.get('/api/pet-records/:petid', async (req, res) => {
+  const petId = req.params.petid;
+
+  try {
+    const [records] = await db.promise().query(
+      `SELECT recordid, petid, recordType, description, visitDate, createdBy, createdAt
+       FROM pet_health_record
+       WHERE petid = ?
+       ORDER BY visitDate DESC, createdAt DESC`,
+      [petId]
+    );
+    res.json({ success: true, records });
+  } catch (error) {
+    console.error('Get pet records error:', error);
+    res.status(500).json({ success: false, message: 'Server error loading records' });
+  }
+});
+
+app.post('/api/pet-records', async (req, res) => {
+  const { petid, recordType, description, visitDate, createdBy } = req.body;
+
+  if (!petid || !recordType || !description || !visitDate) {
+    return res.status(400).json({
+      success: false,
+      message: 'Pet, record type, description, and visit date are required'
+    });
+  }
+
+  try {
+    const recordid = await getNextRecordId();
+    await db.promise().query(
+      `INSERT INTO pet_health_record
+      (recordid, petid, recordType, description, visitDate, createdBy, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+      [recordid, petid, recordType, description, visitDate, createdBy || null]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Pet health record stored successfully',
+      recordid
+    });
+  } catch (error) {
+    console.error('Create pet record error:', error);
+    res.status(500).json({ success: false, message: 'Server error creating record' });
+  }
+});
+
+app.post('/api/chat', async (req, res) => {
+  const { message, conversation = [], userName = 'Pet Owner' } = req.body;
+  const apiKey = process.env.OPENROUTER_API_KEY;
+
+  if (!message || !message.trim()) {
+    return res.status(400).json({ success: false, message: 'Message is required' });
+  }
+
+  if (!apiKey) {
+    return res.status(500).json({
+      success: false,
+      message: 'Chat service is not configured on the server'
+    });
+  }
+
+  const safetyPrompt = `You are NestVet AI, a pet health assistant.
+You provide general, non-diagnostic advice for pet owners.
+Never claim to replace a veterinarian.
+If symptoms appear urgent, clearly advise immediate in-person veterinary care.
+Keep responses concise, friendly, and practical.
+Address the user as ${userName}.`;
+
+  try {
+    const recentConversation = Array.isArray(conversation)
+      ? conversation.slice(-6).map((item) => ({
+          role: item.sender === 'user' ? 'user' : 'assistant',
+          content: item.text
+        }))
+      : [];
+
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer': 'https://nestvet.app',
+        'X-Title': 'NestVet'
+      },
+      body: JSON.stringify({
+        model: process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',
+        messages: [
+          { role: 'system', content: safetyPrompt },
+          ...recentConversation,
+          { role: 'user', content: message.trim() }
+        ],
+        temperature: 0.4,
+        max_tokens: 350
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data?.error?.message || 'Chat provider request failed');
+    }
+
+    const assistantMessage = data?.choices?.[0]?.message?.content;
+    if (!assistantMessage) {
+      throw new Error('Invalid chat response from provider');
+    }
+
+    res.json({
+      success: true,
+      message: assistantMessage
+    });
+  } catch (error) {
+    console.error('AI chat error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'AI assistant is currently unavailable'
+    });
   }
 });
 

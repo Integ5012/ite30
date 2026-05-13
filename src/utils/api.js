@@ -1,33 +1,33 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+/** Host that serves the Express API (port 3000) in development */
+const resolveDevApiHost = () => {
+  const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest?.debuggerHost;
+  if (debuggerHost) {
+    return debuggerHost.split(':')[0];
+  }
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
+    return window.location.hostname;
+  }
+  return 'localhost';
+};
+
+export const getHost = () => {
+  if (__DEV__) {
+    return resolveDevApiHost();
+  }
+  return '10.181.8.236';
+};
 
 // Helper function to get API URL
 export const getApiUrl = () => {
-  // In development (Expo Go), use dynamic host detection
   if (__DEV__) {
-    const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest?.debuggerHost;
-    if (debuggerHost) {
-      const host = debuggerHost.split(':')[0];
-      return `http://${host}:3000/api`;
-    }
+    return `http://${resolveDevApiHost()}:3000/api`;
   }
-  
-  // In production (standalone builds), use your computer's local IP
-  // TODO: Replace with your actual IP address
-  return 'http://10.181.8.236:3000/api'; // CHANGE XXX to your IP
-};
-
-// Get the debugger host (for local development)
-const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest?.debuggerHost;
-
-// Extract the IP address or fallback to localhost
-let host = 'localhost';
-if (debuggerHost) {
-  host = debuggerHost.split(':')[0];
-}
-
-// ADD THIS EXPORT FUNCTION
-export const getHost = () => {
-  return host;
+  const base =
+    process.env.EXPO_PUBLIC_API_BASE_URL || 'http://10.181.8.236:3000';
+  return base.endsWith('/api') ? base : `${base.replace(/\/$/, '')}/api`;
 };
 
 const API_URL = getApiUrl();
@@ -224,6 +224,77 @@ console.log('Connecting to API at:', API_URL);
       
     } catch (error) {
       console.error('Get clinic services API error:', error);
+      throw error;
+    }
+  };
+
+  // AI chat (proxied by backend so API key stays server-side)
+  export const sendChatMessage = async (payload) => {
+    try {
+      const response = await fetch(`${API_URL}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Chat API error:', error);
+      throw error;
+    }
+  };
+
+  // Home-visit request endpoints
+  export const createHomeVisit = async (data) => {
+    try {
+      const response = await fetch(`${API_URL}/home-visits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Create home visit API error:', error);
+      throw error;
+    }
+  };
+
+  export const getHomeVisits = async (userId) => {
+    try {
+      const response = await fetch(`${API_URL}/home-visits/${userId}`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Get home visits API error:', error);
+      throw error;
+    }
+  };
+
+  // Pet health records endpoints
+  export const getPetRecords = async (petId) => {
+    try {
+      const response = await fetch(`${API_URL}/pet-records/${petId}`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Get pet records API error:', error);
+      throw error;
+    }
+  };
+
+  export const createPetRecord = async (data) => {
+    try {
+      const response = await fetch(`${API_URL}/pet-records`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Create pet record API error:', error);
       throw error;
     }
   };
